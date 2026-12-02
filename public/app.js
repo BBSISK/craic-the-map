@@ -105,6 +105,7 @@ function initMap() {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
   map.on("load", () => {
     mapReady = true; addCounties(); drawMarks();
+    if (st && st.phase === "play" && !st.revealed) resetView();
     const at = document.querySelector(".maplibregl-ctrl-attrib"); if (at) { at.classList.remove("maplibregl-compact-show"); at.removeAttribute("open"); }
   });
   map.on("click", e => tap(e.lngLat.lng, e.lngLat.lat));
@@ -112,7 +113,11 @@ function initMap() {
     if (e && e.sourceId === "sat" && ++tileErrors === 6 && map.getLayer("cfill")) map.setPaintProperty("cfill", "fill-opacity", 0.9);
   });
 }
-function pad4() { const c = $("clue"); const top = (c && c.offsetHeight ? c.offsetHeight + 16 : 80); return { top, bottom: 48, left: 48, right: 48 }; }
+function pad4() {
+  const c = $("clue"), m = $("map"), H = m.clientHeight || 300, W = m.clientWidth || 300;
+  const top = Math.min(c && c.offsetHeight ? c.offsetHeight + 16 : 80, H * 0.4), side = Math.min(48, W * 0.08);
+  return { top, bottom: Math.min(48, H * 0.1), left: side, right: side };
+}
 function addCounties() {
   if (!mapReady || !COUNTIES || map.getSource("counties")) return;
   map.addSource("counties", { type: "geojson", data: COUNTIES });
@@ -149,7 +154,10 @@ function fitTo(points, maxZoom) {
   const b = new maplibregl.LngLatBounds(points[0], points[0]); points.forEach(p => b.extend(p));
   requestAnimationFrame(() => { map.resize(); map.fitBounds(b, { padding: pad4(), maxZoom: maxZoom || 9, duration: 700 }); });
 }
-function resetView() { if (map) requestAnimationFrame(() => { map.resize(); map.fitBounds(IRL, { padding: pad4(), duration: 500 }); }); }
+function resetView() { if (map) requestAnimationFrame(() => { map.resize(); if ($("map").clientHeight < 50) return; map.fitBounds(IRL, { padding: pad4(), duration: 500 }); }); }
+let touched = false; // until the player moves the map, keep the whole island in view as the layout settles
+new ResizeObserver(() => { if (!touched && st && st.phase === "play" && !st.revealed) resetView(); }).observe($("map"));
+$("map").addEventListener("pointerdown", () => { touched = true; }, { passive: true });
 
 /* ---------- flow ---------- */
 function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = !t; }
@@ -168,9 +176,9 @@ function lockIn() {
 function next() {
   if (st.round === 4 && st.mode === "daily" && st.phase === "play") { st.phase = "offer"; render(); drawMarks(); resetView(); return; }
   if (st.round >= 4) return finish();
-  st.round++; st.revealed = false; render(); drawMarks(); resetView();
+  st.round++; st.revealed = false; touched = false; render(); drawMarks(); resetView();
 }
-function acceptBonus() { st.game[5] = st.bonusPlace; st.w[5] = 0; st.round = 5; st.revealed = false; st.phase = "play"; render(); drawMarks(); resetView(); }
+function acceptBonus() { touched = false; st.game[5] = st.bonusPlace; st.w[5] = 0; st.round = 5; st.revealed = false; st.phase = "play"; render(); drawMarks(); resetView(); }
 function finish() {
   st.phase = "final"; render(); drawMarks();
   fitTo(st.guesses.flatMap((g, i) => g ? [[g.lon, g.lat], [st.game[i].lon, st.game[i].lat]] : []), 8);

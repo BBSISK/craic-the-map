@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Five Irish places a day. Tap the map, score by distance, play for your county.">
+<meta property="og:title" content="Craic the Map">
+<meta property="og:description" content="Five Irish places a day. How well do you know the island?">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E☘️%3C/text%3E%3C/svg%3E">
+<title>Craic the Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, a daily game: bright but tidy
+   IDEA a hand-coloured school wall map of Ireland you tap on
+   PICTURE the island itself, 32 counties in field greens on deep Atlantic water
+   COLOUR Atlantic #0e4a52 sea, grass greens for land, white pins, flame orange #ff6a2b for the answer
+   TYPE Uncial Antiqua for the name, Figtree for everything else
+   LAYOUT laptop: map left, clue and score panel right; phone: slim header, clue, map, action bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7ef,#0b1a1c);--ink:light-dark(#10231f,#e8f1ea);--soft:light-dark(#4d6359,#a9bdb3);--panel:light-dark(#ffffff,#132a2c);--line:light-dark(#d5e0d2,#25423f);--sea:#0e4a52;--land:#a8d26f;--land2:#94c45c;--border:#5f8f3a;--hi:#ff6a2b;--pin:#ffffff;--good:#2f9e55}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+.app{height:100%;display:grid;grid-template-rows:auto auto 1fr auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding-block:12px 8px;flex-wrap:wrap}
+h1{font:400 clamp(26px,4vw,36px)/1.05 "Uncial Antiqua",Georgia,serif;margin:0;letter-spacing:-.01em}
+h1 b{color:var(--good);font-weight:400}
+h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h3{font:800 16px Figtree,sans-serif;margin:16px 0 6px}
+.meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Figtree,sans-serif;cursor:pointer;min-height:36px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:disabled{opacity:.45;cursor:default}
+.chip .n{font-weight:800;color:var(--hi)}
+.rounds{display:flex;gap:5px;margin-right:4px}
+.rounds i{width:24px;height:8px;border-radius:4px;background:var(--line)}
+.rounds i.done{background:var(--good)}
+.rounds i.now{background:var(--hi)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.clue{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;margin-bottom:10px}
+.num{grid-row:span 2;width:52px;height:52px;border-radius:12px;background:var(--sea);color:#fff;display:grid;place-items:center;font:800 22px Figtree,sans-serif;line-height:1;text-align:center}
+.num small{display:block;font-size:10px;font-weight:600;opacity:.8}
+.name{font:800 clamp(22px,3vw,30px)/1.1 Figtree,sans-serif;letter-spacing:-.02em}
+.sub{color:var(--soft);font-size:14px}
+.tag{display:inline-block;font:600 12px Figtree,sans-serif;padding:2px 8px;border-radius:6px;background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--ink);margin-right:6px}
+.stars{color:var(--hi);letter-spacing:1px}
+.mapwrap{position:relative;border-radius:16px;overflow:hidden;background:var(--sea);min-height:300px;touch-action:none;user-select:none;-webkit-user-select:none}
+.mapwrap svg{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.county{fill:var(--land);stroke:var(--border);stroke-width:.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.county:nth-child(3n){fill:var(--land2)}
+.county.target{fill:#ffd166}
+.zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+.zoom button{width:40px;height:40px;border-radius:10px;border:0;background:rgba(255,255,255,.92);color:#10231f;font:800 20px Figtree,sans-serif;cursor:pointer}
+.hint{position:absolute;left:12px;right:60px;bottom:10px;color:#d8efe9;font-size:13px;pointer-events:none}
+.mode{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.92);color:#10231f;border-radius:8px;padding:4px 10px;font:800 13px Figtree,sans-serif}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:10px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:12px 20px;font:800 16px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:48px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn:disabled{background:var(--line);color:var(--soft);cursor:default}
+.btn.alt{background:var(--sea)}
+.wa{background:#25d366;color:#08331a}
+.score{font:800 18px Figtree,sans-serif;white-space:nowrap}
+.score span{color:var(--soft);font-weight:600;font-size:14px}
+.result{margin-top:10px}
+.pts{font:800 40px/1 Figtree,sans-serif;letter-spacing:-.02em}
+.pts small{font-size:16px;color:var(--soft);font-weight:600}
+.result p{margin:6px 0 0}
+.fact{color:var(--soft);font-size:15px;margin:4px 0 0}
+.side{display:none}
+.share{white-space:pre-wrap;overflow-wrap:anywhere;font:600 15px/1.5 Figtree,sans-serif;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.final .pts{font-size:56px}
+.end{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.foot{color:var(--soft);font-size:13px;margin:8px 0 0}
+.learn{list-style:none;margin:8px 0 0;padding:0}
+.learn li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.learn .i{grid-row:span 2;width:28px;height:28px;border-radius:8px;background:var(--sea);color:#fff;font:800 14px Figtree,sans-serif;display:grid;place-items:center}
+.learn b{font-weight:800}
+.learn .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
+.learn .d{grid-column:2/-1;color:var(--soft);font-size:14px}
+.sheet{position:fixed;inset:0;background:rgba(6,20,22,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.sheet-in{width:min(560px,100%);max-height:min(86vh,760px);overflow:auto;position:relative;padding:18px 18px 20px}
+.x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:800 18px Figtree,sans-serif;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.6em,1fr));gap:8px;margin:6px 0 4px}
+.tile{background:var(--bg);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font:800 28px/1.1 Figtree,sans-serif;font-variant-numeric:tabular-nums}
+.tile span{color:var(--soft);font-size:13px}
+.spark{display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:8px}
+.spark i{flex:1;background:var(--good);border-radius:4px 4px 0 0;min-height:3px;position:relative}
+.spark i.today{background:var(--hi)}
+.spark i.none{background:var(--line)}
+.cats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.tabs{display:flex;gap:6px;margin:4px 0 10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--soft);font-size:13px;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:8px 4px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.mine td{background:color-mix(in srgb,var(--hi) 14%,transparent);font-weight:800}
+.prov{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5em,1fr));gap:6px}
+.prov .chip{border-radius:10px}
+.note{background:color-mix(in srgb,var(--good) 12%,transparent);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+@media(min-width:860px){
+.app{grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);grid-template-rows:auto 1fr;column-gap:20px;padding-bottom:16px}
+header{grid-column:1/-1}
+.mapwrap{grid-row:2;grid-column:1}
+.side{display:flex;flex-direction:column;gap:12px;grid-row:2;grid-column:2;overflow:auto}
+.top,.bar{display:none}
+}
+@media(max-width:859px){.side-only{display:none}}
+@media(prefers-reduced-motion:no-preference){.drop{animation:drop .35s ease-out}@keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+
+
+<div class="app" id="app">
+  <header>
+    <h1>Craic the <b>Map</b></h1>
+    <div class="meta">
+      <div class="rounds" id="rounds" aria-label="Round progress"></div>
+      <button class="chip" id="navToday">Today</button>
+      <button class="chip" id="navPractice">Practice</button>
+      <button class="chip" id="navStats">Stats</button>
+      <button class="chip" id="navLeague">County league</button>
+      <button class="chip" id="navYest">Yesterday</button>
+      <button class="chip" id="ga" aria-pressed="false" title="Show Irish-language place names">As Gaeilge</button>
+    </div>
+  </header>
+  <div class="top" id="top"></div>
+  <div class="mapwrap" id="mapwrap">
+    <svg id="map" aria-label="Map of Ireland. Tap to place your guess."></svg>
+    <div class="mode" id="modeTag" hidden></div>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+    <div class="hint" id="hint">Loading the map…</div>
+  </div>
+  <div class="bar" id="bar"></div>
+  <aside class="side" id="side"></aside>
+</div>
+<div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
+
+<script>
+{
+const PLACES_RAW=[
+["Dublin","city",1,53.3498,-6.2603,"Dublin","Baile Átha Cliath","The capital, on the River Liffey."],
+["Cork","city",1,51.8985,-8.4756,"Cork","Corcaigh","The Rebel City, built on islands in the River Lee."],
+["Galway","city",1,53.2707,-9.0568,"Galway","Gaillimh","City of the Tribes, where the Corrib meets the bay."],
+["Belfast","city",1,54.5973,-5.9301,"Antrim","Béal Feirste","Where the Titanic was built."],
+["Limerick","city",1,52.6638,-8.6267,"Limerick","Luimneach","King John's Castle stands over the Shannon here."],
+["Cliffs of Moher","nature",1,52.9715,-9.4309,"Clare","Aillte an Mhothair","Sea cliffs rising over 200 m above the Atlantic."],
+["Giant's Causeway","nature",1,55.2408,-6.5116,"Antrim","Clochán an Aifir","About 40,000 basalt columns, Finn McCool's road to Scotland."],
+["Croke Park","sport",1,53.3607,-6.2512,"Dublin","Páirc an Chrócaigh","Headquarters of the GAA, holding over 82,000."],
+["Derry","city",1,54.9966,-7.3086,"Londonderry","Doire","The walled city on the Foyle."],
+["Waterford","city",1,52.2593,-7.1101,"Waterford","Port Láirge","Ireland's oldest city, founded by Vikings in 914."],
+["Killarney","town",2,52.0599,-9.5044,"Kerry","Cill Airne","Gateway to the lakes and the Ring of Kerry."],
+["Kilkenny","town",2,52.6541,-7.2448,"Kilkenny","Cill Chainnigh","The Marble City, with its Norman castle."],
+["Newgrange","history",2,53.6947,-6.4755,"Meath","Sí an Bhrú","A 5,200-year-old passage tomb lit by the winter solstice sunrise."],
+["Rock of Cashel","history",2,52.5200,-7.8907,"Tipperary","Carraig Phádraig","Seat of the kings of Munster, on a limestone outcrop."],
+["Lough Neagh","lake",2,54.6167,-6.4167,"Antrim","Loch nEathach","The largest lake in Ireland and Britain, touching five counties."],
+["Sligo","town",2,54.2766,-8.4761,"Sligo","Sligeach","Yeats country, under the shadow of Benbulben."],
+["Glendalough","history",2,53.0106,-6.3298,"Wicklow","Gleann Dá Loch","St Kevin's monastic city in a valley of two lakes."],
+["Westport","town",2,53.8008,-9.5225,"Mayo","Cathair na Mart","A planned Georgian town on Clew Bay."],
+["Croagh Patrick","nature",2,53.7597,-9.6586,"Mayo","Cruach Phádraig","Holy mountain climbed on Reek Sunday each July."],
+["Athlone","town",2,53.4239,-7.9407,"Westmeath","Baile Átha Luain","The town at the centre of Ireland, on the Shannon."],
+["Dingle","town",3,52.1409,-10.2689,"Kerry","An Daingean","A Gaeltacht fishing town at the end of its peninsula."],
+["Lough Corrib","lake",3,53.4300,-9.2700,"Galway","Loch Coirib","The biggest lake in the Republic, with an island for every day of the year."],
+["Skellig Michael","history",3,51.7713,-10.5394,"Kerry","Sceilg Mhichíl","A sixth-century monastery perched on an Atlantic rock."],
+["Clonmacnoise","history",3,53.3263,-7.9864,"Offaly","Cluain Mhic Nóis","Monastery founded by St Ciarán on the Shannon in 544."],
+["Enniskillen","town",3,54.3438,-7.6315,"Fermanagh","Inis Ceithleann","An island town between Upper and Lower Lough Erne."],
+["Carrauntoohil","nature",3,51.9993,-9.7425,"Kerry","Corrán Tuathail","Ireland's highest peak at 1,038 m."],
+["Kylemore Abbey","history",3,53.5615,-9.8890,"Galway","Mainistir na Coille Móire","A Victorian castle turned Benedictine abbey in Connemara."],
+["Trim Castle","history",3,53.5543,-6.7915,"Meath","Caisleán Bhaile Átha Troim","The largest Norman castle in Ireland."],
+["Errigal","nature",3,55.0339,-8.1128,"Donegal","An Earagail","A quartzite cone, the tallest peak in Donegal."],
+["Semple Stadium","sport",3,52.6798,-7.8191,"Tipperary","Staid Semple","The home of hurling, in Thurles."],
+["Hill of Tara","history",4,53.5797,-6.6118,"Meath","Teamhair","Ancient seat of the High Kings of Ireland."],
+["Lough Ree","lake",4,53.5200,-7.9800,"Roscommon","Loch Rí","A Shannon lake said to hide its own monster."],
+["Poulnabrone","history",4,53.0487,-9.1400,"Clare","Poll na Brón","A portal tomb on the Burren limestone, about 5,800 years old."],
+["Céide Fields","history",4,54.3070,-9.4580,"Mayo","Achaidh Chéide","Stone Age field walls preserved under blanket bog."],
+["Dún Aonghasa","history",4,53.1258,-9.7676,"Galway","Dún Aonghasa","A stone fort on a 100 m cliff on Inis Mór."],
+["Carlingford","town",4,54.0425,-6.1880,"Louth","Cairlinn","A medieval village on its lough, below the Cooley Mountains."],
+["Birr Castle","history",4,53.0963,-7.9136,"Offaly","Caisleán Bhiorra","Home of the Leviathan, once the world's largest telescope."],
+["Mizen Head","nature",4,51.4499,-9.8180,"Cork","Carn Uí Néid","Ireland's most south-westerly point."],
+["Lower Lough Erne","lake",4,54.4500,-7.8000,"Fermanagh","Loch Éirne Íochtarach","Home of the Janus figures of Boa Island."],
+["Malin Head","nature",4,55.3817,-7.3742,"Donegal","Cionn Mhálanna","The most northerly point of mainland Ireland."],
+["Grianán of Aileach","history",5,55.0236,-7.4278,"Donegal","Grianán Ailigh","A circular stone fort of the Northern Uí Néill."],
+["Lough Gur","lake",5,52.5236,-8.5258,"Limerick","Loch Goir","A horseshoe lake ringed by Neolithic sites and the Grange stone circle."],
+["Hook Lighthouse","history",5,52.1238,-6.9294,"Wexford","Teach Solais Rinn Duáin","One of the oldest working lighthouses in the world, about 800 years."],
+["Beaghmore","history",5,54.7017,-6.9361,"Tyrone","An Bheitheach Mhór","Seven Bronze Age stone circles found under the bog."],
+["Staigue Fort","history",5,51.8053,-10.0164,"Kerry","Cathair Steige","A drystone ring fort with walls 5 m high."],
+["Loughcrew","history",5,53.7444,-7.1128,"Meath","Loch Craobh","Hilltop passage tombs lit by the equinox sunrise."],
+["Tory Island","nature",5,55.2650,-8.2300,"Donegal","Toraigh","A remote Gaeltacht island that still names its own king."],
+["Belmullet","town",5,54.2250,-9.9906,"Mayo","Béal an Mhuirthead","Gateway to the Mullet peninsula, facing the Atlantic."],
+["Lough Allen","lake",5,54.1300,-8.0700,"Leitrim","Loch Aillionn","The first big lake on the Shannon, below the Arigna hills."],
+["Carrowmore","history",5,54.2508,-8.5194,"Sligo","An Cheathrú Mhór","One of Ireland's largest megalithic cemeteries."]
+];
+
+const PLACES=PLACES_RAW.map(([en,cat,lvl,lat,lon,county,ga,fact])=>({en,cat,lvl,lat,lon,county,ga,fact}));
+const CAT={city:"City",town:"Town",lake:"Lake",history:"Historic site",nature:"Landscape",sport:"GAA ground"};
+const CATS_PL={all:"Everything",city:"Cities",town:"Towns",lake:"Lakes",history:"Historic sites",nature:"Landscapes",sport:"GAA grounds"};
+const PROV={Leinster:["Carlow","Dublin","Kildare","Kilkenny","Laois","Longford","Louth","Meath","Offaly","Westmeath","Wexford","Wicklow"],Munster:["Clare","Cork","Kerry","Limerick","Tipperary","Waterford"],Connacht:["Galway","Leitrim","Mayo","Roscommon","Sligo"],Ulster:["Antrim","Armagh","Cavan","Donegal","Down","Fermanagh","Londonderry","Monaghan","Tyrone"]};
+const ALL_COUNTIES=Object.values(PROV).flat();
+const cName=c=>c==="Londonderry"?"Derry":c;
+const DAILY_W=[1,1,2,3,3];
+const K=100;
+const GAME_URL=location.origin;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* dates: local calendar day, game #1 = 1 Dec 2026 */
+const pad=n=>String(n).padStart(2,"0");
+function dayKey(off){const d=new Date();d.setDate(d.getDate()+(off||0));return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function dayNoOf(key){const [y,m,d]=key.split("-").map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,1))/864e5)+1;}
+const TODAY=dayKey(0),YEST=dayKey(-1),dayNo=dayNoOf(TODAY);
+const seedFor=n=>20261201+n*7919;
+
+/* local store: history, county, today's finished game */
+const LS="craicthemap.v2";
+function load(){try{return JSON.parse(localStorage.getItem(LS))||{};}catch(e){return{};}}
+let store=Object.assign({hist:{},county:null,countyLocked:false,daily:null},load());
+function save(){try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}}
+
+/* projection */
+const C=Math.cos(53.4*Math.PI/180);
+const proj=(lon,lat)=>[(lon+11)*C*100,(55.6-lat)*100];
+const unproj=(x,y)=>[x/(C*100)-11,55.6-y/100];
+const BASE={x:(-10.75+11)*C*100,y:(55.6-55.5)*100,w:5.55*C*100,h:4.2*100};
+
+function hav(a,b,c,d){const R=6371,r=Math.PI/180,dl=(c-a)*r,dn=(d-b)*r;const h=Math.sin(dl/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function inRing(x,y,ring){let ins=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins;}return ins;}
+function inPoly(lon,lat,g){const polys=g.type==="Polygon"?[g.coordinates]:g.coordinates;return polys.some(p=>inRing(lon,lat,p[0])&&!p.slice(1).some(h=>inRing(lon,lat,h)));}
+let COUNTIES=[];
+function countyAt(lon,lat){const f=COUNTIES.find(c=>inPoly(lon,lat,c.geometry));return f?f.properties:null;}
+function provOf(c){return Object.keys(PROV).find(p=>PROV[p].includes(c));}
+
+function score(km,guessC,place){
+  let s=km<=1?100:Math.round(100*Math.exp(-km/K));let bonus="";
+  if(guessC){
+    if(guessC.n===place.county&&s<80){const f=Math.max(s,30);if(f>s){bonus="County bonus";s=Math.min(80,f);}}
+    else if(guessC.p===provOf(place.county)&&s<10){bonus="Province bonus";s=10;}
+  }
+  return {s,bonus};
+}
+
+/* game selection */
+function rng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647;}
+function pickDaily(seed){
+  const r=rng(seed),used=new Set(),out=[];
+  for(let l=1;l<=5;l++){
+    const pool=PLACES.filter(p=>p.lvl===l).map(p=>[r(),p]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+    const prev=out.length?out[out.length-1].cat:null;
+    const p=pool.find(p=>!used.has(p.cat))||pool.find(p=>p.cat!==prev)||pool[0];
+    used.add(p.cat);out.push(p);
+  }
+  return out;
+}
+function pickPractice(cat){
+  const pool=PLACES.filter(p=>cat==="all"||p.cat===cat).map(p=>[Math.random(),p]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,5);
+  return pool.sort((a,b)=>a.lvl-b.lvl);
+}
+const catCount=c=>PLACES.filter(p=>c==="all"||p.cat===c).length;
+
+/* state */
+let st;
+function newDaily(){st={mode:"daily",seed:seedFor(dayNo),game:pickDaily(seedFor(dayNo)),w:DAILY_W,round:0,guesses:[],pending:null,revealed:false};}
+function newPractice(cat){const g=pickPractice(cat);st={mode:"practice",cat,game:g,w:g.map(()=>1),round:0,guesses:[],pending:null,revealed:false};}
+let ga=false;
+const maxPts=()=>st.w.reduce((a,b)=>a+b,0)*100;
+const total=()=>st.guesses.reduce((a,g)=>a+(g?g.pts:0),0);
+const nRounds=()=>st.game.length;
+const done=()=>st.round>=nRounds();
+
+/* map */
+const svg=$("map"),wrap=$("mapwrap");
+let view={...BASE},gLand,gMarks;
+function ringPath(r){return r.map(([lo,la],i)=>{const [x,y]=proj(lo,la);return(i?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);}).join("")+"Z";}
+function geomPath(g){const polys=g.type==="Polygon"?[g.coordinates]:g.coordinates;return polys.map(p=>p.map(ringPath).join("")).join("");}
+function buildMap(){
+  svg.innerHTML=`<defs><pattern id="waves" width="14" height="8" patternUnits="userSpaceOnUse"><path d="M0 6 Q3.5 3 7 6 T14 6" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="1"/></pattern></defs><rect x="-500" y="-500" width="2000" height="2000" fill="url(#waves)"/><g id="land"></g><g id="marks"></g>`;
+  gLand=svg.querySelector("#land");gMarks=svg.querySelector("#marks");
+  gLand.innerHTML=COUNTIES.map(c=>`<path class="county" data-n="${esc(c.properties.n)}" d="${geomPath(c.geometry)}"/>`).join("");
+  resetView();
+}
+function fitAspect(v){const r=wrap.clientWidth/Math.max(1,wrap.clientHeight);const cx=v.x+v.w/2,cy=v.y+v.h/2;let w=v.w,h=v.h;if(w/h<r)w=h*r;else h=w/r;return{x:cx-w/2,y:cy-h/2,w,h};}
+function setView(v){
+  if(wrap.clientWidth<10||wrap.clientHeight<10||!isFinite(v.w)||!isFinite(v.h))return;
+  const fb=fitAspect(BASE);const maxW=fb.w,minW=fb.w/8;
+  const w=Math.min(maxW,Math.max(minW,v.w)),h=w*(v.h/v.w);
+  let x=v.x+(v.w-w)/2,y=v.y+(v.h-h)/2;
+  x=Math.min(Math.max(x,fb.x-w*.25),fb.x+fb.w-w*.75);y=Math.min(Math.max(y,fb.y-h*.25),fb.y+fb.h-h*.75);
+  view={x,y,w,h};svg.setAttribute("viewBox",`${x} ${y} ${w} ${h}`);drawMarks();
+}
+function resetView(){setView(fitAspect(BASE));}
+function zoomAt(f,sx,sy){setView({x:sx-(sx-view.x)/f,y:sy-(sy-view.y)/f,w:view.w/f,h:view.h/f});}
+function toSvg(cx,cy){const pt=svg.createSVGPoint();pt.x=cx;pt.y=cy;const m=svg.getScreenCTM();if(!m)return[0,0];const p=pt.matrixTransform(m.inverse());return[p.x,p.y];}
+function pin(x,y,u,label){return `<g transform="translate(${x} ${y}) scale(${u})"><path d="M0 0 C-7 -10 -9 -14 -9 -18 A9 9 0 1 1 9 -18 C9 -14 7 -10 0 0Z" fill="var(--pin)" stroke="#10231f" stroke-width="1.5"/><circle cy="-18" r="3.5" fill="#10231f"/>${label?`<text y="-32" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" stroke="#10231f" stroke-width="3" paint-order="stroke" font-family="Figtree,sans-serif">${esc(label)}</text>`:""}</g>`;}
+function flag(x,y,u){return `<g transform="translate(${x} ${y}) scale(${u})"><circle r="7" fill="var(--hi)" stroke="#fff" stroke-width="2.5"/><circle r="15" fill="none" stroke="var(--hi)" stroke-width="2" opacity=".6"/></g>`;}
+function drawMarks(){
+  if(!gMarks||!st||wrap.clientWidth<10)return;
+  const u=view.w/wrap.clientWidth,g=st.game,all=done();
+  const list=all?st.guesses.map((gs,i)=>({gs,p:g[i]})):(st.revealed?[{gs:st.guesses[st.round],p:g[st.round]}]:[]);
+  let h="";
+  list.forEach(({gs,p})=>{if(!gs)return;const [a,b]=proj(gs.lon,gs.lat),[c,d]=proj(p.lon,p.lat);h+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#fff" stroke-width="${2*u}" stroke-dasharray="${6*u} ${5*u}"/>`;});
+  list.forEach(({gs,p},i)=>{const [c,d]=proj(p.lon,p.lat);h+=flag(c,d,u);if(gs){const [a,b]=proj(gs.lon,gs.lat);h+=pin(a,b,u,all?String(i+1):"");}});
+  if(!st.revealed&&st.pending&&!all){const [a,b]=proj(st.pending.lon,st.pending.lat);h+=pin(a,b,u,"");}
+  gMarks.innerHTML=h;
+  gLand.querySelectorAll(".county").forEach(el=>el.classList.toggle("target",st.revealed&&!all&&el.dataset.n===g[st.round].county));
+}
+const pts=new Map();let moved=false,drag=null,pinch=null;
+svg.addEventListener("pointerdown",e=>{svg.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===1){moved=false;drag={x:e.clientX,y:e.clientY,v:{...view}};}else if(pts.size===2){const [p1,p2]=[...pts.values()];pinch={d:Math.hypot(p1.x-p2.x,p1.y-p2.y),v:{...view},mid:toSvg((p1.x+p2.x)/2,(p1.y+p2.y)/2)};moved=true;}});
+svg.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2&&pinch){const [p1,p2]=[...pts.values()];const f=Math.hypot(p1.x-p2.x,p1.y-p2.y)/pinch.d;const v=pinch.v,[mx,my]=pinch.mid;setView({x:mx-(mx-v.x)/f,y:my-(my-v.y)/f,w:v.w/f,h:v.h/f});return;}
+  if(pts.size===1&&drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>6)moved=true;if(moved){const s=drag.v.w/wrap.clientWidth;setView({...drag.v,x:drag.v.x-dx*s,y:drag.v.y-dy*s});}}});
+function up(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(pts.size===0){if(!moved&&drag)tap(e.clientX,e.clientY);drag=null;}}
+svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",e=>{pts.delete(e.pointerId);pinch=null;drag=null;});
+svg.addEventListener("wheel",e=>{e.preventDefault();const [sx,sy]=toSvg(e.clientX,e.clientY);zoomAt(e.deltaY<0?1.25:0.8,sx,sy);},{passive:false});
+$("zin").onclick=()=>zoomAt(1.4,view.x+view.w/2,view.y+view.h/2);
+$("zout").onclick=()=>zoomAt(1/1.4,view.x+view.w/2,view.y+view.h/2);
+function tap(cx,cy){if(!st||st.revealed||done())return;const [x,y]=toSvg(cx,cy);const [lon,lat]=unproj(x,y);st.pending={lon,lat};drawMarks();render();}
+
+/* flow */
+function lockIn(){
+  if(!st.pending)return;const p=st.game[st.round],g=st.pending;
+  const km=hav(g.lat,g.lon,p.lat,p.lon),gc=countyAt(g.lon,g.lat),{s,bonus}=score(km,gc,p);
+  st.guesses[st.round]={lon:g.lon,lat:g.lat,km,s,pts:s*st.w[st.round],bonus};
+  st.revealed=true;st.pending=null;render();drawMarks();
+}
+function next(){st.round++;st.revealed=false;if(done()){resetView();finished();}render();drawMarks();}
+function finished(){
+  if(st.mode!=="daily")return;
+  store.hist[TODAY]=total();store.daily={date:TODAY,st};save();
+  pushScore();
+  if(!store.county)setTimeout(()=>openSheet("league"),900);
+}
+function goToday(){
+  if(store.daily&&store.daily.date===TODAY&&store.daily.st)st=store.daily.st;
+  else if(!st||st.mode!=="daily")newDaily();
+  closeSheet();resetView();render();drawMarks();
+}
+function startPractice(cat){newPractice(cat);closeSheet();resetView();render();drawMarks();}
+
+/* stats */
+function streaks(){
+  const days=Object.keys(store.hist).sort();let best=0,run=0,prev=null;
+  days.forEach(k=>{run=(prev&&dayNoOf(k)-dayNoOf(prev)===1)?run+1:1;best=Math.max(best,run);prev=k;});
+  let cur=0;const last=days[days.length-1];
+  if(last===TODAY||last===YEST){cur=1;for(let i=days.length-1;i>0;i--){if(dayNoOf(days[i])-dayNoOf(days[i-1])===1)cur++;else break;}}
+  return{cur,best,played:days.length,avg:days.length?Math.round(days.reduce((a,k)=>a+store.hist[k],0)/days.length):0,top:days.length?Math.max(...days.map(k=>store.hist[k])):0,days};
+}
+
+/* league (server API) */
+let league=null,dbState="loading";
+function pid(){let id=store.pid;if(!id){id=(crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)));store.pid=id;save();}return id;}
+async function api(path,body){
+  const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j;
+}
+async function loadLeague(){
+  const t=setTimeout(()=>{if(dbState==="loading"){dbState="slow";refreshSheet();}},10000);
+  try{league=await api("/api/league?day="+TODAY+"&yday="+YEST);dbState="ok";}
+  catch(e){if(!league)dbState="error";}
+  clearTimeout(t);refreshSheet();
+}
+async function initLeague(){
+  try{const p=await api("/api/player/"+pid());
+    if(p.county){store.county=p.county;store.countyLocked=!!p.locked;save();}
+    else if(store.county){await api("/api/player",{id:pid(),county:store.county});}
+    if(store.county&&(TODAY in store.hist))await pushScore();
+  }catch(e){}
+  render();loadLeague();
+}
+let writing=Promise.resolve();
+function pushScore(){
+  if(!store.county||!(TODAY in store.hist))return writing;
+  const sc=Math.max(0,Math.min(1000,Math.round(store.hist[TODAY])));
+  writing=writing.then(async()=>{
+    try{await api("/api/player",{id:pid(),county:store.county});
+      await api("/api/score",{id:pid(),day:TODAY,score:sc});
+      store.countyLocked=true;save();loadLeague();render();
+    }catch(e){}
+  });
+  return writing;
+}
+function setCounty(c){
+  if(store.countyLocked)return;
+  store.county=c;save();
+  writing=writing.then(async()=>{try{const r=await api("/api/player",{id:pid(),county:c});
+    if(r.locked&&r.county!==c){store.county=r.county;store.countyLocked=true;save();refreshSheet();render();}}catch(e){}});
+  if(TODAY in store.hist)pushScore();
+  refreshSheet();render();
+}
+function table(day){
+  if(!league)return[];const t=day===TODAY?league.today:league.yesterday;return t||[];
+}
+function seasonTable(){return league&&league.season||[];}
+let geoMsg="";
+function useLocation(){
+  if(!navigator.geolocation){geoMsg="Your browser can't share its location. Pick from the list instead.";refreshSheet();return;}
+  geoMsg="Finding you…";refreshSheet();
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const c=countyAt(pos.coords.longitude,pos.coords.latitude);
+    if(c&&ALL_COUNTIES.includes(c.n)){geoMsg=`Looks like you're in Co. ${cName(c.n)}. Tap it below to confirm, or pick another county.`;geoGuess=c.n;}
+    else geoMsg="You don't seem to be in Ireland right now. Pick your county from the list.";
+    refreshSheet();
+  },()=>{geoMsg="Location wasn't shared. Pick your county from the list.";refreshSheet();},{timeout:10000,maximumAge:600000});
+}
+let geoGuess=null;
+
+/* sheets */
+let sheet=null,leagueTab="today";
+function openSheet(k){sheet=k;$("sheet").hidden=false;refreshSheet();}
+function closeSheet(){sheet=null;$("sheet").hidden=true;}
+$("sheetX").onclick=closeSheet;
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet)closeSheet();});
+function refreshSheet(){
+  if(!sheet)return;const b=$("sheetBody");
+  if(sheet==="stats")b.innerHTML=statsHTML();
+  if(sheet==="yest")b.innerHTML=yestHTML();
+  if(sheet==="practice")b.innerHTML=practiceHTML();
+  if(sheet==="league")b.innerHTML=leagueHTML();
+  b.querySelectorAll("[data-cat]").forEach(el=>el.onclick=()=>startPractice(el.dataset.cat));
+  b.querySelectorAll("[data-county]").forEach(el=>el.onclick=()=>setCounty(el.dataset.county));
+  b.querySelectorAll("[data-tab]").forEach(el=>el.onclick=()=>{leagueTab=el.dataset.tab;refreshSheet();});
+  b.querySelectorAll("[data-today]").forEach(el=>el.onclick=goToday);
+}
+function statsHTML(){
+  const s=streaks();const last=[];for(let i=13;i>=0;i--){const k=dayKey(-i);last.push({k,v:store.hist[k]});}
+  return `<h2>Your stats</h2><div class="tiles"><div class="tile"><b>${s.cur}</b><span>Day streak</span></div><div class="tile"><b>${s.best}</b><span>Best streak</span></div><div class="tile"><b>${s.played}</b><span>Daily games</span></div><div class="tile"><b>${s.avg||"–"}</b><span>Average</span></div><div class="tile"><b>${s.top||"–"}</b><span>Best score</span></div></div>
+  <h3>Last 14 days</h3><div class="spark" aria-label="Daily scores for the last 14 days">${last.map(d=>`<i class="${d.v==null?"none":d.k===TODAY?"today":""}" style="height:${d.v==null?0:Math.max(3,d.v/10)}%" title="${d.k}: ${d.v==null?"not played":d.v}"></i>`).join("")}</div>
+  <p class="foot">Only the daily game counts towards your streak. Practice rounds don't. Stats are kept on this device.</p>`;
+}
+function learnList(game,guesses){
+  return `<ul class="learn">${game.map((p,i)=>{const g=guesses&&guesses[i];return `<li><span class="i">${i+1}</span><span><b>${esc(nm(p))}</b> · ${esc(alt(p))}</span><span class="r">${g?g.pts+" pts":"Co. "+esc(cName(p.county))}</span><span class="d">${g?`${Math.round(g.km)} km off · Co. ${esc(cName(p.county))}. `:""}${esc(p.fact)}</span></li>`;}).join("")}</ul>`;
+}
+function yestHTML(){
+  const g=pickDaily(seedFor(dayNo-1));const mine=store.hist[YEST];
+  return `<h2>Yesterday's answers</h2><p class="fact">Craic the Map #${dayNo-1}${mine!=null?` · you scored <b>${mine}</b>`:" · you didn't play"}</p>${learnList(g,null)}`;
+}
+function practiceHTML(){
+  return `<h2>Practice</h2><p class="fact">Five random places from one category, easiest first. Practice doesn't affect your streak or the county league.</p><div class="cats">${Object.keys(CATS_PL).map(c=>{const n=catCount(c);return `<button class="chip" data-cat="${c}">${CATS_PL[c]} <span class="n">${n}</span></button>`;}).join("")}</div><p class="foot">Small categories like GAA grounds give a shorter round. The full game will have hundreds of places in each category.</p>`;
+}
+function leagueHTML(){
+  let h=`<h2>County league</h2>`;
+  if(!store.county)return h+`<p class="fact">Pick the county you play for. It can be where you live or where you're from. You can change it until your first daily score goes in, then it's locked for the season.</p><button class="chip" id="geo">📍 Use my location</button>${geoMsg?`<div class="note">${esc(geoMsg)}</div>`:""}${pickerHTML()}`;
+  h+=`<p class="fact">You play for <b>Co. ${esc(cName(store.county))}</b>${store.countyLocked?" (locked for the season)":` · <button class="chip" id="chg">Change</button>`}. Each county's score is the <b>average</b> of its players' daily scores, so a small county can beat Dublin.</p>`;
+  h+=`<div class="tabs"><button class="chip" data-tab="today" aria-pressed="${leagueTab==="today"}">Today</button><button class="chip" data-tab="yest" aria-pressed="${leagueTab==="yest"}">Yesterday</button><button class="chip" data-tab="season" aria-pressed="${leagueTab==="season"}">Season</button></div>`;
+  if(dbState==="loading"||dbState==="slow")h+=`<p class="fact">${dbState==="slow"?"The league can't be reached yet. It will appear when it connects.":"Loading the league…"}</p>`;
+  else if(dbState==="error")h+=`<p class="fact">The league couldn't be loaded on this visit.</p>`;
+  else if(leagueTab==="season"){const t=seasonTable();
+    h+=t.length?`<div class="scroll"><table><thead><tr><th>#</th><th>County</th><th class="r">Points</th><th class="r">Days</th><th class="r">Players</th></tr></thead><tbody>${t.map((r,i)=>`<tr class="${r.c===store.county?"mine":""}"><td>${i+1}</td><td>${esc(cName(r.c))}</td><td class="r">${r.pts}</td><td class="r">${r.days}</td><td class="r">${r.n}</td></tr>`).join("")}</tbody></table></div><p class="foot">Season points add up each county's daily average, so turning up every day matters more than having more players.</p>`:`<p class="fact">No scores yet this season.</p>`;}
+  else{const day=leagueTab==="today"?TODAY:YEST;const t=table(day);
+    h+=t.length?`<div class="scroll"><table><thead><tr><th>#</th><th>County</th><th class="r">Average</th><th class="r">Players</th></tr></thead><tbody>${t.map((r,i)=>`<tr class="${r.c===store.county?"mine":""}"><td>${i+1}</td><td>${esc(cName(r.c))}</td><td class="r">${r.avg}</td><td class="r">${r.n}</td></tr>`).join("")}</tbody></table></div>`:`<p class="fact">No scores ${leagueTab==="today"?"yet today. Play today's game to put your county on the board.":"from yesterday."}</p>`;
+    if(leagueTab==="today"&&!(TODAY in store.hist))h+=`<button class="btn" data-today>Play today's game</button>`;}
+  return h;
+}
+function pickerHTML(){
+  return Object.entries(PROV).map(([p,cs])=>`<h3>${p}</h3><div class="prov">${cs.map(c=>`<button class="chip" data-county="${c}" aria-pressed="${store.county===c||(!store.county&&geoGuess===c)}" ${store.countyLocked?"disabled":""}>${esc(cName(c))}</button>`).join("")}</div>`).join("");
+}
+document.addEventListener("click",e=>{if(e.target&&e.target.id==="chg"){store.county=null;save();refreshSheet();}if(e.target&&e.target.id==="geo")useLocation();});
+
+/* render */
+const emo=s=>s>=95?"🎯":s>=80?"🟢":s>=60?"🟡":s>=30?"🟠":"🔴";
+function verdict(t){return t>=900?"Savage. You know every boreen.":t>=750?"Grand job, a proper local.":t>=500?"Not bad at all.":t>=250?"Bit of a tourist today.":"Were you looking at the right island?";}
+function shareText(){const s=streaks();return `☘️ Craic the Map #${dayNo}\n${st.guesses.map(g=>emo(g.s)).join("")} ${total()}/1000\n${verdict(total())}${store.county?`\nPlaying for Co. ${cName(store.county)}`:""}${s.cur>1?` · 🔥 ${s.cur}-day streak`:""}\nCan you beat me? ${GAME_URL}`;}
+const waLink=()=>"https://wa.me/?text="+encodeURIComponent(shareText());
+const nm=p=>ga?p.ga:p.en, alt=p=>ga?p.en:p.ga;
+const stars=l=>"★".repeat(l)+"☆".repeat(5-l);
+function clueHTML(){
+  const p=st.game[st.round];
+  return `<div class="clue drop"><div class="num"><div><small>Q</small>${st.round+1}</div></div><div class="name">${esc(nm(p))}</div><div class="sub"><span class="tag">${CAT[p.cat]}</span><span class="stars" aria-label="Difficulty ${p.lvl} of 5">${stars(p.lvl)}</span> <span class="side-only">· worth up to ${100*st.w[st.round]}</span></div></div>`;
+}
+function resultHTML(){
+  const p=st.game[st.round],g=st.guesses[st.round],w=st.w[st.round];
+  return `<div class="result drop"><div class="pts">${g.pts} <small>points${w>1?` (${g.s} × ${w})`:""}</small></div><p><b>${g.km<1?"Under 1 km":Math.round(g.km)+" km"}</b> off. ${esc(nm(p))} (${esc(alt(p))}) is in Co. ${esc(cName(p.county))}.${g.bonus?` <b>${g.bonus}</b> for landing in ${g.bonus==="County bonus"?"the right county":"the right province"}.`:""}</p><p class="fact">${esc(p.fact)}</p></div>`;
+}
+function finalHTML(){
+  const daily=st.mode==="daily",t=total(),s=streaks();
+  const head=`<div class="result final drop"><div class="pts">${t} <small>/ ${maxPts()}</small></div><p>${daily?verdict(t):`Practice: ${esc(CATS_PL[st.cat])}`}${daily&&s.cur>0?` · 🔥 ${s.cur}-day streak`:""}</p></div>`;
+  const actions=daily?`<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn alt" id="copy">Copy result</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">${store.county?"See the county league":"Play for your county"}</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button></div><p class="foot">Next game at midnight.</p>`
+    :`<div class="end" style="margin-top:10px"><button class="btn" id="again">Another practice round</button><button class="chip" id="toToday">Back to today's game</button></div>`;
+  return head+actions+`<h3>What you learned today</h3>${learnList(st.game,st.guesses)}`;
+}
+function render(){
+  if(!st)return;
+  const fin=done(),daily=st.mode==="daily";
+  $("rounds").innerHTML=st.game.map((_,i)=>`<i class="${i<st.round||(i===st.round&&st.revealed)?"done":i===st.round?"now":""}"></i>`).join("");
+  $("ga").setAttribute("aria-pressed",String(ga));
+  $("navToday").hidden=daily;
+  $("modeTag").hidden=daily;$("modeTag").textContent=daily?"":"Practice: "+CATS_PL[st.cat];
+  $("hint").textContent=fin?"Your guesses (white) and the answers (orange).":st.revealed?"":"Tap the map to drop your pin. Drag or pinch to move around.";
+  const action=fin?"":st.revealed?`<button class="btn" id="go">${st.round<nRounds()-1?"Next place":"See my score"}</button>`:`<button class="btn" id="go" ${st.pending?"":"disabled"}>Lock it in</button>`;
+  const sc=`<div class="score">${total()} <span>/ ${maxPts()} · ${daily?"Day "+dayNo:"Practice"}</span></div>`;
+  $("side").innerHTML=fin?`<div class="card">${finalHTML()}</div>`:`<div class="card">${clueHTML()}${st.revealed?resultHTML():`<p class="fact">Find it on the map. Closer is better: within 10 km scores about 90, and the right county is worth at least 30.</p>`}</div><div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">${sc}${action}</div><p class="foot">Early version with 50 places across five levels.${daily?" Rounds 3 to 5 count double and triple.":""}${store.county?` Playing for Co. ${esc(cName(store.county))}.`:""}</p>`;
+  $("top").innerHTML=fin?"":`<div class="card" style="margin-bottom:10px">${clueHTML()}${st.revealed?resultHTML():""}</div>`;
+  $("bar").innerHTML=fin?`<div class="card" style="width:100%">${finalHTML()}</div>`:`${sc}${action}`;
+  const on=(id,f)=>document.querySelectorAll("#"+id).forEach(b=>b.onclick=f);
+  on("go",()=>st.revealed?next():lockIn());
+  on("again",()=>startPractice(st.cat));
+  on("toToday",goToday);on("toLeague",()=>openSheet("league"));on("toPractice",()=>openSheet("practice"));on("toStats",()=>openSheet("stats"));
+  document.querySelectorAll("#copy").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(shareText());b.textContent="Copied";}catch(e){b.textContent="Select the text above to copy";}});
+}
+$("ga").onclick=()=>{ga=!ga;render();refreshSheet();};
+$("navToday").onclick=goToday;
+$("navPractice").onclick=()=>openSheet("practice");
+$("navStats").onclick=()=>openSheet("stats");
+$("navLeague").onclick=()=>{openSheet("league");loadLeague();};
+$("navYest").onclick=()=>openSheet("yest");
+
+function boot(){
+  goToday();
+  fetch("counties.json").then(r=>r.json()).then(j=>{COUNTIES=j.features;buildMap();render();}).catch(()=>{$("hint").textContent="The map didn't load. Try reloading the page.";});
+  render();initLeague();
+}
+const ro=new ResizeObserver(()=>{if(gLand)setView(view);});ro.observe(wrap);
+boot();
+setInterval(()=>{if(sheet==="league")loadLeague();},60000);
+}
+</script>
+
+</body>
+</html>

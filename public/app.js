@@ -54,7 +54,7 @@ function score(km, guessC, place) {
   }
   return { s, bonus };
 }
-const multFor = s => Math.round((0.8 + 0.7 * s / 100) * 100) / 100; // bonus round: x0.8 (way off) to x1.5 (spot on)
+const multFor = s => Math.round((0.5 + s / 100) * 100) / 100; // bonus round: x0.5 (way off) to x1.5 (spot on); break-even about 70 km
 
 /* ---------- game selection ---------- */
 function rng(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
@@ -304,7 +304,7 @@ function menuHTML() {
   return `<h2>More</h2><div class="menu">${st && st.mode !== "daily" ? `<button class="btn alt" data-today>Back to today's game</button>` : ""}<button class="btn ghost" data-open="practice">Practice by category</button><button class="btn ghost" data-open="yest">Yesterday's answers</button><button class="btn ghost" data-open="how">How to play</button></div><p class="foot">Satellite imagery: Sentinel-2 cloudless by EOX (contains modified Copernicus Sentinel data). Irish names from the Placenames Database of Ireland, logainm.ie.</p>`;
 }
 function howHTML() {
-  return `<h2>How to play</h2><p>Each day there are five Irish places, from easy (cities) to hard (old forts and lakes). Find each one on the satellite map, tap to drop your pin, then press <b>Sin é</b> (that's it).</p><h3>Scoring</h3><p>Closer is better: within 1 km scores 100, 10 km about 90, 50 km about 60. Landing in the right county is worth at least 30. Rounds 3 to 5 count double and triple, for 1,000 in total.</p><h3>Bonus round</h3><p>After round 5 you can take on one very hard place. Your whole score gets multiplied by how close you get: up to ×1.5 for a bullseye, down to ×0.8 if you're way off. It's optional, so only gamble if you're feeling lucky.</p><h3>County league</h3><p>Pick the county you play for. A daily game counts for your county when you score over 550 in the five main rounds. Your county's score is the average of its counted games, so a small county can beat Dublin.</p>`;
+  return `<h2>How to play</h2><p>Each day there are five Irish places, from easy (cities) to hard (old forts and lakes). Find each one on the satellite map, tap to drop your pin, then press <b>Sin é</b> (that's it).</p><h3>Scoring</h3><p>Closer is better: within 1 km scores 100, 10 km about 90, 50 km about 60. Landing in the right county is worth at least 30. Rounds 3 to 5 count double and triple, for 1,000 in total.</p><h3>Bonus round</h3><p>After round 5 you can take on one very hard place. Your whole score is on the line and gets multiplied by how close you get: up to ×1.5 for a bullseye, ×1.0 at about 70 km, and down to ×0.5 if you're way off. It's optional, so only gamble if you're feeling lucky.</p><h3>County league</h3><p>Pick the county you play for. A daily game counts for your county when you score over 550 in the five main rounds. Your county's score is the average of its counted games, so a small county can beat Dublin.</p>`;
 }
 function rangeLabel(r) { if (!r) return ""; return r[0] === r[1] ? shortDate(r[0]) : `${shortDate(r[0])} to ${shortDate(r[1])}`; }
 function leagueHTML() {
@@ -344,11 +344,24 @@ function pickerHTML() {
 /* ---------- render ---------- */
 const emo = s => s >= 95 ? "🎯" : s >= 80 ? "🟢" : s >= 60 ? "🟡" : s >= 30 ? "🟠" : "🔴";
 function verdict(t) { return t >= 900 ? "Savage. You know every boreen." : t >= 750 ? "Grand job, a proper local." : t >= 550 ? "Not bad at all." : t >= 300 ? "Bit of a tourist today." : "Were you looking at the right island?"; }
+const HEART = { "#f6c400": "💛", "#ffffff": "🤍", "#f47b20": "🧡", "#d0102b": "❤️", "#0a7d3b": "💚", "#1f5aa6": "💙", "#111111": "🖤", "#6cace4": "🩵", "#0b2a5b": "💙", "#7a1f3d": "🤎", "#f6a800": "💛", "#f2dd6e": "💛", "#5b2a86": "💜" };
+const hearts = c => { const [a, b] = COLOURS[c] || []; return (HEART[a] || "") + (b && b !== a ? HEART[b] || "" : ""); };
+const bonusDelta = () => total() - baseScore();
+const signed = n => (n >= 0 ? "+" : "−") + fmt(Math.abs(n));
+function verdictEmoji(t) { return t >= 900 ? "🤩" : t >= 750 ? "😎" : t >= 550 ? "🙂" : t >= 300 ? "🧳" : "🙈"; }
 function shareText() {
-  const s = streaks(), b = st.guesses[5];
-  return `☘️ Craic the Map #${dayNo}\n${st.guesses.slice(0, 5).map(g => emo(g.s)).join("")}${b ? ` 🎲×${b.mult.toFixed(2)}` : ""}\n${fmt(total())}${b ? ` (${fmt(baseScore())} before the bonus)` : "/1,000"}\n${verdict(baseScore())}${store.county ? `\nPlaying for Co. ${cName(store.county)}` : ""}${s.cur > 1 ? ` · 🔥 ${s.cur}-day streak` : ""}\nCan you beat me? ${GAME_URL}`;
+  const s = streaks(), b = st.guesses[5], d = bonusDelta();
+  const lines = [`☘️ Craic the Map #${dayNo} 🇮🇪`, st.guesses.slice(0, 5).map(g => emo(g.s)).join("")];
+  if (b) lines.push(`🎲 Bonus ×${b.mult.toFixed(2)} ${d >= 0 ? "📈" : "📉"} ${signed(d)}`);
+  lines.push(`🏆 ${fmt(total())} points`);
+  if (store.county) lines.push(`${hearts(store.county)} Playing for Co. ${cName(store.county)}`);
+  if (s.cur > 1) lines.push(`🔥 ${s.cur}-day streak`);
+  lines.push(`${verdictEmoji(baseScore())} ${verdict(baseScore())}`, `👉 Can you beat me? ${GAME_URL}`);
+  return lines.join("\n");
 }
-const waLink = () => "https://wa.me/?text=" + encodeURIComponent(shareText());
+// wa.me mangles emoji on its redirect, so go straight to the app on phones and to api.whatsapp.com elsewhere
+const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const waLink = () => (isPhone ? "whatsapp://send?text=" : "https://api.whatsapp.com/send?text=") + encodeURIComponent(shareText());
 const stars = l => "★".repeat(Math.min(5, l)) + "☆".repeat(Math.max(0, 5 - l));
 function info(p) {
   return `<div class="info"><div class="ga" lang="ga">${esc(p.ga)}</div><p><b>The name:</b> ${esc(p.ety)}</p><p><b>Did you know?</b> ${esc(p.fact)}</p><a href="https://www.logainm.ie/en/s?txt=${encodeURIComponent(p.ga)}" target="_blank" rel="noopener">More about this name on logainm.ie</a></div>`;
@@ -356,7 +369,7 @@ function info(p) {
 function clueHTML() {
   if (st.phase !== "play") return "";
   const p = st.game[st.round], b = inBonus();
-  return `<div class="cluecard drop"><div class="num${b ? " b" : ""}">${b ? "<div><small>BONUS</small>🎲</div>" : `<div><small>Q</small>${st.round + 1}</div>`}</div><div style="flex:1"><div class="name">${esc(nm(p))}</div><div class="sub"><span class="tag${b ? " b" : ""}">${CAT[p.cat]}</span>${b ? "Up to ×1.5" : `<span class="stars" aria-label="Difficulty ${p.lvl} of 5">${stars(p.lvl)}</span> · up to ${100 * st.w[st.round]}`}</div></div><div class="pips" aria-hidden="true">${pipsHTML()}</div></div>`;
+  return `<div class="cluecard drop"><div class="num${b ? " b" : ""}">${b ? "<div><small>BONUS</small>🎲</div>" : `<div><small>Q</small>${st.round + 1}</div>`}</div><div style="flex:1"><div class="name">${esc(nm(p))}</div><div class="sub"><span class="tag${b ? " b" : ""}">${CAT[p.cat]}</span>${b ? "×0.5 to ×1.5" : `<span class="stars" aria-label="Difficulty ${p.lvl} of 5">${stars(p.lvl)}</span> · up to ${100 * st.w[st.round]}`}</div></div><div class="pips" aria-hidden="true">${pipsHTML()}</div></div>`;
 }
 function scoreLine() {
   return `<div class="score">${fmt(st.round === 5 ? baseScore() : baseScore())} <span>/ ${fmt(maxBase())} · ${st.mode === "daily" ? "Day " + dayNo : "Practice"}</span></div>`;
@@ -364,7 +377,7 @@ function scoreLine() {
 function panelHTML() {
   const daily = st.mode === "daily";
   if (st.phase === "offer") {
-    return `<div class="offer drop"><h2>🎲 Bonus round?</h2><p>One very hard place. Your <b>${fmt(baseScore())}</b> gets multiplied by how close you land.</p><div class="scale"><span>Way off ×0.8</span><span>~130 km ×1.0</span><span>Spot on ×1.5</span></div><div class="scalebar"></div><div class="end" style="margin-top:12px"><button class="btn" id="bonusYes">Have a go</button><button class="btn ghost" id="bonusNo">No thanks, keep ${fmt(baseScore())}</button></div></div>`;
+    return `<div class="offer drop"><h2>🎲 Bonus round?</h2><p>One very hard place, and your <b>${fmt(baseScore())}</b> is on the line. Land within about 70 km to win points. Miss by more and you lose them, down to half your score.</p><div class="scale"><span>Way off ×0.5</span><span>~70 km ×1.0</span><span>Spot on ×1.5</span></div><div class="scalebar"></div><div class="end" style="margin-top:12px"><button class="btn" id="bonusYes">Risk it 🎲</button><button class="btn ghost" id="bonusNo">No thanks, keep ${fmt(baseScore())}</button></div></div>`;
   }
   if (st.phase === "final") return finalHTML();
   const p = st.game[st.round], g = st.guesses[st.round];
@@ -373,20 +386,20 @@ function panelHTML() {
   }
   const lastLabel = st.round < 4 ? "Next place" : (st.round === 4 && daily ? "Next" : "See my score");
   if (inBonus()) {
-    return `<div class="drop"><div class="row"><div><div class="mult">×${g.mult.toFixed(2)}</div><p style="margin:2px 0 0"><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off.</p></div><div style="text-align:right"><div class="pts">${fmt(total())}</div><div class="fact">was ${fmt(baseScore())}</div></div></div><p>${esc(p.en)} is in Co. ${esc(cName(p.county))}.</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">See my score</button></div></div>`;
+    return `<div class="drop"><div class="row"><div><div class="mult"${bonusDelta() < 0 ? ' style="color:#d64545"' : ""}>×${g.mult.toFixed(2)}</div><p style="margin:2px 0 0"><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${bonusDelta() >= 0 ? "Nice gamble!" : "Ouch, that cost you."}</p></div><div style="text-align:right"><div class="pts">${fmt(total())}</div><div class="fact" style="font-weight:800;color:${bonusDelta() < 0 ? "#d64545" : "var(--good)"}">${signed(bonusDelta())} points</div></div></div><p>${esc(p.en)} is in Co. ${esc(cName(p.county))}.</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">See my score</button></div></div>`;
   }
   const w = st.w[st.round];
   return `<div class="drop"><div class="row"><div class="pts">${g.pts} <small>points${w > 1 ? ` (${g.s} × ${w})` : ""}</small></div>${scoreLine()}</div><p><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${esc(p.en)} is in Co. ${esc(cName(p.county))}.${g.bonus ? ` You got the ${g.bonus} bonus.` : ""}</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">${lastLabel}</button></div></div>`;
 }
 function finalHTML() {
   const daily = st.mode === "daily", s = streaks(), b = st.guesses[5], base = baseScore();
-  let h = `<div class="drop"><div class="row" style="align-items:flex-end"><div class="pts" style="font-size:46px">${fmt(daily ? total() : base)} <small>/ ${daily ? (b ? "1,500" : "1,000") : fmt(maxBase())}</small></div>${b ? `<div class="mult" style="font-size:26px">×${b.mult.toFixed(2)}</div>` : ""}</div><p>${daily ? verdict(base) : `Practice: ${esc(CATS_PL[st.cat])}`}${b ? ` ${fmt(base)} before the bonus.` : ""}${daily && s.cur > 0 ? ` · 🔥 ${s.cur}-day streak` : ""}</p>`;
+  let h = `<div class="drop"><div class="row" style="align-items:flex-end"><div class="pts" style="font-size:46px">${fmt(daily ? total() : base)} <small>/ ${daily ? (b ? "1,500" : "1,000") : fmt(maxBase())}</small></div>${b ? `<div class="mult" style="font-size:26px${bonusDelta() < 0 ? ";color:#d64545" : ""}">${signed(bonusDelta())}</div>` : ""}</div><p>${daily ? verdict(base) : `Practice: ${esc(CATS_PL[st.cat])}`}${b ? ` ${fmt(base)} before the bonus (×${b.mult.toFixed(2)}).` : ""}${daily && s.cur > 0 ? ` · 🔥 ${s.cur}-day streak` : ""}</p>`;
   if (daily) {
     const counts = base > THRESHOLD;
     h += store.county
       ? `<div class="status${counts ? "" : " no"}">${counts ? `✓ Counts for Co. ${esc(cName(store.county))} in the league.` : `You needed over 550 in the five main rounds for this to count for Co. ${esc(cName(store.county))}. Next time!`}</div>`
       : `<div class="status${counts ? "" : " no"}">${counts ? "Over 550, so this can count for your county." : "Score over 550 in the main rounds to count for a county."} <a href="#" id="toLeague2" style="color:inherit;font-weight:800">Pick your county</a></div>`;
-    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a><button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button></div><p class="foot">Next game at midnight.</p>`;
+    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button></div><p class="foot">Next game at midnight.</p>`;
   } else {
     h += `<div class="end" style="margin-top:10px"><button class="btn" id="again">Another round</button><button class="btn ghost" id="toToday">Today's game</button></div>`;
   }
@@ -412,6 +425,7 @@ function render() {
   on("bonusYes", acceptBonus); on("bonusNo", finish);
   on("again", () => startPractice(st.cat)); on("toToday", goToday);
   on("toLeague", () => openSheet("league")); on("toLeague2", () => openSheet("league")); on("toPractice", () => openSheet("practice")); on("toStats", () => openSheet("stats"));
+  const ns = $("nshare"); if (ns) ns.onclick = () => navigator.share({ text: shareText() }).catch(() => { });
   const cp = $("copy"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(shareText()); cp.textContent = "Copied"; } catch (e) { cp.textContent = "Select the text above"; } };
 }
 $("ga").onclick = () => { ga = !ga; render(); refreshSheet(); };

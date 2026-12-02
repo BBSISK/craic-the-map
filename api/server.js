@@ -51,7 +51,7 @@ function demoRows() {
         const base = Math.max(0, Math.min(1000, Math.round(me + gauss() * 120)));
         if (base <= 550) continue; // same rule as real players: only over 55% counts
         let score = base;
-        if (r() < gambler) { const close = Math.max(0, Math.min(100, 45 + gauss() * 30)); score = Math.min(1500, Math.round(base * (0.8 + 0.7 * close / 100))); }
+        if (r() < gambler) { const close = Math.max(0, Math.min(100, 45 + gauss() * 30)); score = Math.min(1500, Math.round(base * (0.5 + close / 100))); }
         scores.push({ player: id, day: "2026-11-" + String(d).padStart(2, "0"), county, score, base });
       }
     }
@@ -198,7 +198,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/score") {
       const b = await body(req);
       const sc = Number(b.score), base = Number(b.base);
-      if (!UUID.test(b.id || "") || !dayOk(b.day || "") || !Number.isInteger(sc) || !Number.isInteger(base) || base < 0 || base > 1000 || sc < Math.floor(base * 0.8) - 1 || sc > Math.min(1500, Math.ceil(base * 1.5) + 1)) return send(res, 400, { error: "bad input" });
+      if (!UUID.test(b.id || "") || !dayOk(b.day || "") || !Number.isInteger(sc) || !Number.isInteger(base) || base < 0 || base > 1000 || sc < Math.floor(base * 0.5) - 1 || sc > Math.min(1500, Math.ceil(base * 1.5) + 1)) return send(res, 400, { error: "bad input" });
       return send(res, 200, await addScore(b.id, b.day, sc, base));
     }
     send(res, 404, { error: "not found" });

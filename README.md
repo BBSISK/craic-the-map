@@ -1,6 +1,6 @@
 # Craic the Map
 
-A daily Irish map game. Five places a day, from easy cities to hard historic sites. Tap where you think each one is on a bare map of the island, score by distance, and play for your county in a league table.
+A daily Irish map game. Five places a day, from easy cities to hard historic sites, plus an optional bonus round. Tap where you think each one is on a satellite map of the island, score by distance, and play for your county in a league table.
 
 ## Run locally
 
@@ -15,11 +15,29 @@ Set `DATABASE_URL` to a Postgres connection string to keep league data. Tables a
 |---|---|---|
 | `DATABASE_URL` | none (memory) | Postgres for the county league |
 | `MIN_PLAYERS` | 1 | Players a county needs before it shows in a daily table |
-| `SEASON_START` | 2026-12-01 | First day counted in the season table |
+| `SEED_DEMO` | on | `on` adds fake November 2026 league data (once), `off` skips it, `remove` deletes it |
 | `PORT` | 3000 | HTTP port |
+
+## League rules
+
+- A daily game counts for the player's county only when the five main rounds score over 550 (55%).
+- The bonus round multiplies the score by x0.8 to x1.5 depending on closeness, so league scores run up to 1,500.
+- Tables: today, week to date (from Monday), month to date and the last 3 months. A county's figure is the average of its counted games.
+
+## Demo data
+
+Fake players have `seed = true` in both tables and ids starting `5eed`. To remove them, set `SEED_DEMO=remove` on Render and redeploy, or run:
+
+```sql
+DELETE FROM scores WHERE seed; DELETE FROM players WHERE seed;
+```
+
+## Map imagery
+
+Satellite tiles are Sentinel-2 cloudless 2020 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020), licensed CC BY-NC-SA 4.0, which suits a non-commercial hobby game. MapLibre GL JS is bundled in `public/vendor`.
 
 ## Layout
 
-- `public/index.html` the whole game (one page, no build step)
+- `public/index.html` page and styles; `public/app.js` game logic; `public/places.js` places, Irish names, name meanings and facts
 - `public/counties.json` 32-county boundaries, built by `tools/geo.py`
 - `api/server.js` static files plus a small league API (`/api/league`, `/api/player`, `/api/score`)

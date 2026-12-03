@@ -18,6 +18,12 @@ Set `DATABASE_URL` to a Postgres connection string to keep league data. Tables a
 | `SEED_DEMO` | on | `on` adds fake November 2026 league data (once), `off` skips it, `remove` deletes it |
 | `PORT` | 3000 | HTTP port |
 
+## Daily places
+
+Each daily game is five places (one per level, 1 easy to 5 hard) plus one bonus place. There are 20 places per level and 30 bonus places, and `public/schedule.js` deals them so no place comes back within 16 days (shortest gap is 17 days). Games 1 to 3 are kept exactly as they were played.
+
+Run `npm test` after editing places. It checks every place sits in its stated county, that no place repeats within the window over the next two years, and prints the next 7 days. To add places later without changing games already played, give each new place a start day (the game number from which it may appear) as an extra last field.
+
 ## League rules
 
 - A daily game counts for the player's county only when the five main rounds score over 550 (55%).
@@ -38,6 +44,7 @@ Satellite tiles are Sentinel-2 cloudless 2020 by EOX IT Services GmbH (contains 
 
 ## Layout
 
-- `public/index.html` page and styles; `public/app.js` game logic; `public/places.js` places, Irish names, name meanings and facts
+- `public/index.html` page and styles; `public/app.js` game logic; `public/places.js` places, Irish names, name meanings and facts; `public/schedule.js` which places each day uses
+- `tools/check-schedule.js` schedule and place checks (`npm test`)
 - `public/counties.json` 32-county boundaries, built by `tools/geo.py`
 - `api/server.js` static files plus a small league API (`/api/league`, `/api/player`, `/api/score`)

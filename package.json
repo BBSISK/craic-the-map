@@ -4,7 +4,7 @@
   "private": true,
   "description": "Craic the Map: a daily Irish map-guessing game with a county league",
   "main": "api/server.js",
-  "scripts": { "start": "node api/server.js" },
+  "scripts": { "start": "node api/server.js", "test": "node tools/check-schedule.js" },
   "engines": { "node": ">=20" },
   "dependencies": { "pg": "8.13.1" }
 }

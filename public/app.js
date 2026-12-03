@@ -28,7 +28,6 @@ const pad = n => String(n).padStart(2, "0");
 function dayKey(off) { const d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function dayNoOf(key) { const [y, m, d] = key.split("-").map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(2026, 11, 1)) / 864e5) + 1; }
 const TODAY = dayKey(0), YEST = dayKey(-1), dayNo = dayNoOf(TODAY);
-const seedFor = n => 20261201 + n * 7919;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const shortDate = k => { const [, m, d] = k.split("-").map(Number); return d + " " + MONTHS[m - 1]; };
 
@@ -57,18 +56,12 @@ function score(km, guessC, place) {
 const multFor = s => Math.round((0.5 + s / 100) * 100) / 100; // bonus round: x0.5 (way off) to x1.5 (spot on); break-even about 70 km
 
 /* ---------- game selection ---------- */
-function rng(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
-function pickDaily(seed) {
-  const r = rng(seed), used = new Set(), out = [];
-  for (let l = 1; l <= 5; l++) {
-    const pool = PLACES.filter(p => p.lvl === l).map(p => [r(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-    const prev = out.length ? out[out.length - 1].cat : null;
-    const p = pool.find(p => !used.has(p.cat)) || pool.find(p => p.cat !== prev) || pool[0];
-    used.add(p.cat); out.push(p);
-  }
-  return out;
-}
-function pickBonus(seed) { const r = rng(seed * 3 + 11); r(); return BONUS[Math.floor(r() * BONUS.length)]; }
+/* Daily games come from schedule.js, which stops a place coming back for at least SCHEDULE.window days. */
+const SCHEDULE = window.CTM_SCHEDULE.makeSchedule(window.PLACES_RAW, window.BONUS_RAW);
+const BY_NAME = new Map(PLACES.concat(BONUS).map(p => [p.en, p]));
+const gameFor = n => SCHEDULE.day(n).map(en => BY_NAME.get(en));
+const pickDaily = n => gameFor(n).slice(0, 5);
+const pickBonus = n => gameFor(n)[5];
 function pickPractice(cat) {
   const pool = PLACES.filter(p => cat === "all" || p.cat === cat).map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]).slice(0, 5);
   return pool.sort((a, b) => a.lvl - b.lvl);
@@ -77,7 +70,7 @@ const catCount = c => PLACES.filter(p => c === "all" || p.cat === c).length;
 
 /* ---------- state ---------- */
 let st, ga = false;
-function newDaily() { st = { mode: "daily", game: pickDaily(seedFor(dayNo)), bonusPlace: pickBonus(seedFor(dayNo)), w: DAILY_W.slice(), round: 0, guesses: [], pending: null, revealed: false, phase: "play" }; }
+function newDaily() { st = { mode: "daily", game: pickDaily(dayNo), bonusPlace: pickBonus(dayNo), w: DAILY_W.slice(), round: 0, guesses: [], pending: null, revealed: false, phase: "play" }; }
 function newPractice(cat) { const g = pickPractice(cat); st = { mode: "practice", cat, game: g, w: g.map(() => 1), round: 0, guesses: [], pending: null, revealed: false, phase: "play" }; }
 const inBonus = () => st.round === 5;
 const baseScore = () => st.guesses.slice(0, 5).reduce((a, g) => a + (g ? g.pts : 0), 0);
@@ -294,7 +287,7 @@ function learnList(game, guesses) {
   }).join("")}</ul>`;
 }
 function yestHTML() {
-  const seed = seedFor(dayNo - 1), g = pickDaily(seed).concat([pickBonus(seed)]), mine = store.hist[YEST];
+  const g = gameFor(dayNo - 1), mine = store.hist[YEST];
   return `<h2>Yesterday's answers</h2><p class="fact">Craic the Map #${dayNo - 1}${mine != null ? ` · you scored <b>${fmt(mine)}</b>` : " · you didn't play"}</p>${learnList(g, null)}`;
 }
 function practiceHTML() {

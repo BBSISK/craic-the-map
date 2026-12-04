@@ -176,7 +176,9 @@ function finish() {
   st.phase = "final"; render(); drawMarks();
   fitTo(st.guesses.flatMap((g, i) => g ? [[g.lon, g.lat], [st.game[i].lon, st.game[i].lat]] : []), 8);
   if (st.mode !== "daily") return;
-  store.hist[TODAY] = total(); store.base[TODAY] = baseScore(); store.daily = { date: TODAY, st }; save();
+  store.hist[TODAY] = total(); store.base[TODAY] = baseScore(); store.daily = { date: TODAY, st };
+  const askSpot = store.spotAsked !== TODAY; store.spotAsked = TODAY; save();
+  if (askSpot) setTimeout(() => { if (!sheet) openSheet("spot"); }, 2500);
   pushScore();
   if (!store.county && baseScore() > THRESHOLD) setTimeout(() => openSheet("league"), 1200);
 }
@@ -263,7 +265,8 @@ $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSh
 document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet) closeSheet(); });
 function refreshSheet() {
   if (!sheet) return; const b = $("sheetBody");
-  b.innerHTML = ({ stats: statsHTML, yest: yestHTML, practice: practiceHTML, league: leagueHTML, menu: menuHTML, how: howHTML })[sheet]();
+  b.innerHTML = ({ stats: statsHTML, yest: yestHTML, practice: practiceHTML, league: leagueHTML, menu: menuHTML, how: howHTML, spot: spotHTML })[sheet]();
+  const sl = $("spotLater"); if (sl) sl.onclick = closeSheet;
   b.querySelectorAll("[data-cat]").forEach(el => el.onclick = () => startPractice(el.dataset.cat));
   b.querySelectorAll("[data-county]").forEach(el => el.onclick = () => setCounty(el.dataset.county));
   b.querySelectorAll("[data-tab]").forEach(el => el.onclick = () => { leagueTab = el.dataset.tab; refreshSheet(); });
@@ -294,7 +297,7 @@ function practiceHTML() {
   return `<h2>Practice</h2><p class="fact">Five random places from one category, easiest first. Practice doesn't count for your streak or the county league.</p><div class="cats">${Object.keys(CATS_PL).map(c => `<button class="chip" data-cat="${c}">${CATS_PL[c]} <span class="n">${catCount(c)}</span></button>`).join("")}</div>`;
 }
 function menuHTML() {
-  return `<h2>More</h2><div class="menu">${st && st.mode !== "daily" ? `<button class="btn alt" data-today>Back to today's game</button>` : ""}<button class="btn ghost" data-open="practice">Practice by category</button><button class="btn ghost" data-open="yest">Yesterday's answers</button><button class="btn ghost" data-open="how">How to play</button></div><p class="foot">Satellite imagery: Sentinel-2 cloudless by EOX (contains modified Copernicus Sentinel data). Irish names from the Placenames Database of Ireland, logainm.ie.</p>`;
+  return `<h2>More</h2><div class="menu">${st && st.mode !== "daily" ? `<button class="btn alt" data-today>Back to today's game</button>` : ""}<button class="btn ghost" data-open="practice">Practice by category</button><button class="btn ghost" data-open="yest">Yesterday's answers</button><button class="btn ghost" data-open="how">How to play</button><a class="btn ghost" href="/spot/">⚽ Spot the Ball (new game)</a></div><p class="foot">Satellite imagery: Sentinel-2 cloudless by EOX (contains modified Copernicus Sentinel data). Irish names from the Placenames Database of Ireland, logainm.ie.</p>`;
 }
 function howHTML() {
   return `<h2>How to play</h2><p>Each day there are five Irish places, from easy (cities) to hard (old forts and lakes). Find each one on the satellite map, tap to drop your pin, then press <b>Sin é</b> (that's it).</p><h3>Scoring</h3><p>Closer is better: within 1 km scores 100, 10 km about 90, 50 km about 60. Landing in the right county is worth at least 30. Rounds 3 to 5 count double and triple, for 1,000 in total.</p><h3>Bonus round</h3><p>After round 5 you can take on one very hard place. Your whole score is on the line and gets multiplied by how close you get: up to ×1.5 for a bullseye, ×1.0 at about 70 km, and down to ×0.5 if you're way off. It's optional, so only gamble if you're feeling lucky.</p><h3>County league</h3><p>Pick the county you play for. A daily game counts for your county when you score over 550 in the five main rounds. Your county's score is the average of its counted games, so a small county can beat Dublin.</p>`;
@@ -384,6 +387,9 @@ function panelHTML() {
   const w = st.w[st.round];
   return `<div class="drop"><div class="row"><div class="pts">${g.pts} <small>points${w > 1 ? ` (${g.s} × ${w})` : ""}</small></div>${scoreLine()}</div><p><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${esc(p.en)} is in Co. ${esc(cName(p.county))}.${g.bonus ? ` You got the ${g.bonus} bonus.` : ""}</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">${lastLabel}</button></div></div>`;
 }
+function spotHTML() {
+  return `<div class="spotpop"><div class="spotball">⚽</div><h2>Fancy another one?</h2><p>Try <b>Spot the Ball</b>, our new daily game. The ball has been taken out of five real match photos. Tap where you think it was. Closest wins.</p><div class="end"><a class="btn" href="/spot/">Play Spot the Ball</a><button class="btn alt" id="spotLater">Not now</button></div><p class="foot">It's on the same site, and your Craic the Map score is saved.</p></div>`;
+}
 function finalHTML() {
   const daily = st.mode === "daily", s = streaks(), b = st.guesses[5], base = baseScore();
   let h = `<div class="drop"><div class="row" style="align-items:flex-end"><div class="pts" style="font-size:46px">${fmt(daily ? total() : base)} <small>/ ${daily ? (b ? "1,500" : "1,000") : fmt(maxBase())}</small></div>${b ? `<div class="mult" style="font-size:26px${bonusDelta() < 0 ? ";color:#d64545" : ""}">${signed(bonusDelta())}</div>` : ""}</div><p>${daily ? verdict(base) : `Practice: ${esc(CATS_PL[st.cat])}`}${b ? ` ${fmt(base)} before the bonus (×${b.mult.toFixed(2)}).` : ""}${daily && s.cur > 0 ? ` · 🔥 ${s.cur}-day streak` : ""}</p>`;
@@ -392,7 +398,7 @@ function finalHTML() {
     h += store.county
       ? `<div class="status${counts ? "" : " no"}">${counts ? `✓ Counts for Co. ${esc(cName(store.county))} in the league.` : `You needed over 550 in the five main rounds for this to count for Co. ${esc(cName(store.county))}. Next time!`}</div>`
       : `<div class="status${counts ? "" : " no"}">${counts ? "Over 550, so this can count for your county." : "Score over 550 in the main rounds to count for a county."} <a href="#" id="toLeague2" style="color:inherit;font-weight:800">Pick your county</a></div>`;
-    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button></div><p class="foot">Next game at midnight.</p>`;
+    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button><a class="chip spot" href="/spot/">⚽ Spot the Ball</a></div><p class="foot">Next game at midnight.</p>`;
   } else {
     h += `<div class="end" style="margin-top:10px"><button class="btn" id="again">Another round</button><button class="btn ghost" id="toToday">Today's game</button></div>`;
   }

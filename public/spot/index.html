@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spot the Ball</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE a daily game, sister to Craic the Map: bright but tidy
+   IDEA the old newspaper spot-the-ball coupon, but on your phone
+   PICTURE a floodlit goalmouth, players frozen mid-jump, the ball gone
+   COLOUR Craic's Atlantic #0e4a52 and grass greens, flame orange #ff6a2b for your X
+   TYPE Uncial Antiqua for the name, Figtree for everything else
+   LAYOUT laptop: photo left, clue and score panel right; phone: slim header, clue, photo, action bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7ef,#0b1a1c);--ink:light-dark(#10231f,#e8f1ea);--soft:light-dark(#4d6359,#a9bdb3);--panel:light-dark(#ffffff,#132a2c);--line:light-dark(#d5e0d2,#25423f);--sea:#0e4a52;--hi:#ff6a2b;--good:#2f9e55}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+.app{min-height:100%;display:grid;align-content:start;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding-block:12px 8px;flex-wrap:wrap}
+h1{font:400 clamp(26px,4vw,36px)/1.05 "Uncial Antiqua",Georgia,serif;margin:0}
+h1 b{color:var(--good);font-weight:400}
+h1 small{display:block;font:600 13px Figtree,sans-serif;color:var(--soft);margin-top:2px}
+h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h3{font:800 16px Figtree,sans-serif;margin:16px 0 6px}
+.meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Figtree,sans-serif;cursor:pointer;min-height:36px}
+a.chip{display:inline-flex;align-items:center}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rounds{display:flex;gap:5px;margin-right:4px}
+.rounds i{width:24px;height:8px;border-radius:4px;background:var(--line)}
+.rounds i.done{background:var(--good)}
+.rounds i.now{background:var(--hi)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.clue{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;margin-bottom:10px}
+.num{grid-row:span 2;width:52px;height:52px;border-radius:12px;background:var(--sea);color:#fff;display:grid;place-items:center;font:800 22px Figtree,sans-serif;line-height:1;text-align:center}
+.num small{display:block;font-size:10px;font-weight:600;opacity:.8}
+.name{font:800 clamp(22px,3vw,28px)/1.1 Figtree,sans-serif;letter-spacing:-.02em}
+.sub{color:var(--soft);font-size:14px}
+.stars{color:var(--hi);letter-spacing:1px}
+.photo{position:relative;border-radius:16px;overflow:hidden;background:#0b1a1c;aspect-ratio:1000/640;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 10px 30px -14px rgba(0,0,0,.5)}
+.photo svg{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.hint{position:absolute;left:12px;right:12px;bottom:10px;color:#fff;font:600 13px Figtree,sans-serif;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.tagp{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.92);color:#10231f;border-radius:8px;padding:4px 10px;font:800 13px Figtree,sans-serif}
+.bar{position:sticky;bottom:0;background:var(--bg);z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:10px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:12px 20px;font:800 16px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:48px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn:disabled{background:var(--line);color:var(--soft);cursor:default}
+.btn.alt{background:var(--sea)}
+.wa{background:#25d366;color:#08331a}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.score{font:800 18px Figtree,sans-serif;white-space:nowrap}
+.score span{color:var(--soft);font-weight:600;font-size:14px}
+.result{margin-top:10px}
+.pts{font:800 40px/1 Figtree,sans-serif;letter-spacing:-.02em}
+.pts small{font-size:16px;color:var(--soft);font-weight:600}
+.result p{margin:6px 0 0}
+.fact{color:var(--soft);font-size:15px;margin:4px 0 0}
+.side{display:none}
+.top{padding-bottom:10px}
+.share{white-space:pre-wrap;overflow-wrap:anywhere;font:600 15px/1.5 Figtree,sans-serif;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.final .pts{font-size:56px}
+.end{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.foot{color:var(--soft);font-size:13px;margin:8px 0 0}
+.learn{list-style:none;margin:8px 0 0;padding:0}
+.learn li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
+.learn .i{width:28px;height:28px;border-radius:8px;background:var(--sea);color:#fff;font:800 14px Figtree,sans-serif;display:grid;place-items:center}
+.learn .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
+.sheet{position:fixed;inset:0;background:rgba(6,20,22,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.sheet-in{width:min(620px,100%);max-height:min(88vh,820px);overflow:auto;position:relative;padding:18px 18px 20px}
+.x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:800 16px Figtree,sans-serif;cursor:pointer}
+.how ol{padding-left:1.2em;margin:6px 0}.how li{margin:6px 0}.how p{margin:6px 0}
+.toggle{display:flex;align-items:center;gap:8px;font:600 14px Figtree,sans-serif;color:var(--soft);margin-top:10px;cursor:pointer}
+.toggle input{width:20px;height:20px;accent-color:var(--hi)}
+@media(min-width:860px){
+.app{height:100%;align-content:stretch;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);grid-template-rows:auto 1fr;column-gap:20px;padding-bottom:16px}
+header{grid-column:1/-1}
+.stage{grid-row:2;grid-column:1;display:flex;align-items:flex-start}
+.photo{width:100%}
+.side{display:flex;flex-direction:column;gap:12px;grid-row:2;grid-column:2;overflow:auto}
+.top,.bar{display:none}
+}
+@media(prefers-reduced-motion:no-preference){.drop{animation:drop .35s ease-out}@keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
+.ballin{animation:ballin .5s cubic-bezier(.2,1.4,.5,1)}@keyframes ballin{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Spot the <b>Ball</b><small>Cá bhfuil an liathróid? · a <a href="/" style="color:inherit">Craic the Map</a> game</small></h1>
+    <div class="meta">
+      <div class="rounds" id="rounds" aria-label="Round progress"></div>
+      <button class="chip" id="navToday">Today</button>
+      <button class="chip" id="navPractice">Practice</button>
+      <button class="chip" id="navHow" hidden>How a real one would work</button>
+    </div>
+  </header>
+  <div class="top" id="top"></div>
+  <div class="stage">
+    <div class="photo" id="photo">
+      <svg id="pic" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" aria-label="Goalmouth photo with the ball removed. Tap where you think the ball was."></svg>
+      <div class="tagp" id="tagp" hidden></div>
+      <div class="hint" id="hint">Tap where the ball was. Follow the players' eyes.</div>
+    </div>
+  </div>
+  <div class="bar" id="bar"></div>
+  <aside class="side" id="side"></aside>
+</div>
+<div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DAILY_W=[1,1,2,3,3],KS=70;
+const pad=n=>String(n).padStart(2,"0");
+function dayKey(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+const TODAY=dayKey();
+const dayNo=(()=>{const [y,m,d]=TODAY.split("-").map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,4))/864e5)+1;})();
+const LS="spottheball.v4";
+let store={};try{store=JSON.parse(localStorage.getItem(LS))||{};}catch(e){}
+function save(){try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}}
+function rng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647;}
+
+/* ---------- scene drawing: an original, procedurally made goalmouth ---------- */
+const D2R=Math.PI/180;
+const kAt=gy=>1+(gy-470)/300;            /* depth scale: further up the picture = smaller */
+const SKIN=["#f1c7a5","#e3ad8c","#c68863","#8d5a3b","#5e3a24"],HAIR=["#2b1d14","#5a3a1e","#c9a15a","#a2482a","#141414","#7a5a3a"];
+const KITS=[["#1d8a4b","#ffffff","#1d8a4b"],["#d7262e","#ffffff","#d7262e"],["#f2f2ec","#1b1b1b","#f2f2ec"],["#1f4fb4","#0c1f4a","#1f4fb4"],["#f6c445","#141414","#141414"],["#7a1630","#ffffff","#7a1630"],["#ff7a1a","#141414","#ff7a1a"],["#6cc3ee","#ffffff","#0c2c5a"]];
+const GK=[["#c6f432","#1b1b1b","#c6f432"],["#ff4fa0","#1b1b1b","#ff4fa0"],["#8a5cf0","#1b1b1b","#8a5cf0"]];
+const POSE={
+ stand:{t:4,aF:[15,35],aB:[-12,-4],lF:[6,2],lB:[-6,-10]},
+ run:{t:12,aF:[40,95],aB:[-40,-10],lF:[32,8],lB:[-22,-55]},
+ header:{t:22,aF:[70,40],aB:[-70,-40],lF:[25,-50],lB:[-15,-85]},
+ jump:{t:-4,aF:[160,175],aB:[140,165],lF:[30,-35],lB:[5,-60]},
+ crouch:{t:25,aF:[55,95],aB:[35,85],lF:[30,-10],lB:[-15,-30]},
+ reach:{t:0,aF:[176,180],aB:[170,176],lF:[8,4],lB:[-8,-12]},
+ lunge:{t:35,aF:[60,90],aB:[-60,-20],lF:[75,40],lB:[-40,-60]}
+};
+function shade(h,f){const n=parseInt(h.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return"#"+[m(r),m(g),m(b)].map(v=>v.toString(16).padStart(2,"0")).join("");}
+/* forward kinematics in local coords, hip at 0,0, y down; f = facing (+1 right) */
+function fk(pose,s,f){
+  const P=POSE[pose],L={T:34*s,ua:17*s,fa:16*s,th:22*s,sh:22*s,hr:8.5*s};
+  const at=(o,a,l)=>[o[0]+f*Math.sin(a*D2R)*l,o[1]+Math.cos(a*D2R)*l];
+  const hip=[0,0],neck=[f*Math.sin(P.t*D2R)*L.T,-Math.cos(P.t*D2R)*L.T];
+  const sh=[neck[0]*.9,neck[1]*.9];
+  const up=[f*Math.sin(P.t*D2R),-Math.cos(P.t*D2R)];
+  const head=[neck[0]+up[0]*(L.hr+3*s),neck[1]+up[1]*(L.hr+3*s)];
+  const limb=(o,[a1,a2],l1,l2)=>{const j=at(o,a1,l1);return[o,j,at(j,a2,l2)];};
+  return{L,hip,neck,head,aF:limb(sh,P.aF,L.ua,L.fa),aB:limb(sh,P.aB,L.ua,L.fa),lF:limb(hip,P.lF,L.th,L.sh),lB:limb(hip,P.lB,L.th,L.sh)};
+}
+const rot=([x,y],t)=>[x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)];
+const ln=(a,b,w,c,cap)=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="${w.toFixed(1)}" stroke-linecap="${cap||"round"}"/>`;
+const poly=(pts,c,w)=>`<polygon points="${pts.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ")}" fill="${c}" stroke="${c}" stroke-width="${w.toFixed(1)}" stroke-linejoin="round"/>`;
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+/* render one player; returns svg + head position for the gaze clue */
+function drawPlayer(p,ball){
+  const s=p.s,F=fk(p.pose,s,p.f),th=p.rot||0;
+  const W=q=>{const r=rot(q,th);return[p.hx+r[0],p.hy+r[1]];};
+  const kit=p.kit,sk=p.skin,dk=c=>shade(c,-.28);
+  let o=`<ellipse cx="${p.sx.toFixed(1)}" cy="${p.gy.toFixed(1)}" rx="${(30*s).toFixed(1)}" ry="${(6*s).toFixed(1)}" fill="#000" opacity="${Math.max(.08,.3-p.lift/400).toFixed(2)}"/>`;
+  const arm=(A,back)=>{const [a,b,c]=A.map(W);const sh=back?dk(kit[0]):kit[0],skn=back?dk(sk):sk;return ln(a,b,9.5*s,skn)+ln(a,mix(a,b,.55),11*s,sh)+ln(b,c,8.5*s,skn)+`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${(p.gk?5.5:4)*s}" fill="${p.gk?(back?"#ccc":"#f4f4f4"):skn}"/>`;};
+  const leg=(A,back)=>{const [a,b,c]=A.map(W);const so=back?dk(kit[2]):kit[2],sht=back?dk(kit[1]):kit[1],skn=back?dk(sk):sk;return ln(a,b,11*s,skn)+ln(a,mix(a,b,.55),15*s,sht,"butt")+ln(b,c,10*s,so)+`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${6*s}" fill="#151515"/>`;};
+  const hp=W(F.hip),nk=W(F.neck),hd=W(F.head);
+  o+=arm(F.aB,1)+leg(F.lB,1);
+  const L0=Math.hypot(nk[0]-hp[0],nk[1]-hp[1])||1,dv=[(nk[0]-hp[0])/L0,(nk[1]-hp[1])/L0],pv=[-dv[1],dv[0]];
+  const at=(b,u,v)=>[b[0]+dv[0]*u+pv[0]*v,b[1]+dv[1]*u+pv[1]*v];
+  o+=poly([at(nk,-2*s,12*s),at(nk,-2*s,-12*s),at(hp,5*s,-9.5*s),at(hp,5*s,9.5*s)],kit[0],5*s);
+  o+=poly([at(hp,6*s,-9.5*s),at(hp,6*s,9.5*s),at(hp,-3*s,10*s),at(hp,-3*s,-10*s)],kit[1],3*s);
+  o+=leg(F.lF,0)+arm(F.aF,0);
+  o+=ln(nk,mix(nk,hd,.6),7*s,shade(sk,-.1));
+  const a=p.decoy!=null?p.decoy:Math.atan2(ball[1]-hd[1],ball[0]-hd[0])+p.noise;
+  const r=F.L.hr,fx=Math.cos(a)*r*.3,fy=Math.sin(a)*r*.3;
+  o+=`<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${r.toFixed(1)}" fill="${p.hair}"/><circle cx="${(hd[0]+fx).toFixed(1)}" cy="${(hd[1]+fy).toFixed(1)}" r="${(r*.8).toFixed(1)}" fill="${sk}"/><circle cx="${(hd[0]+Math.cos(a)*r*.98).toFixed(1)}" cy="${(hd[1]+Math.sin(a)*r*.98).toFixed(1)}" r="${(r*.22).toFixed(1)}" fill="${shade(sk,-.12)}"/>`;
+  return{svg:o,head:hd,ang:a};
+}
+/* place a player so feet (or head, for a header) land where wanted */
+function placeUpright(p,targetHeadY){
+  const F=fk(p.pose,p.s,p.f);
+  const footY=Math.max(F.lF[2][1],F.lB[2][1]);
+  const groundHip=p.gy-footY;let lift=0;
+  if(targetHeadY!=null)lift=Math.max(0,Math.min(80*p.s/1.4,groundHip+F.head[1]-targetHeadY));
+  p.lift=lift;p.hx=p.gx;p.hy=groundHip-lift;p.sx=p.gx;
+}
+function placeDive(p,T){
+  p.pose="reach";const F=fk("reach",p.s,p.f);
+  const H=mix(F.aF[2],F.aB[2],.5);
+  const hip0=[p.gx,p.gy-40*p.s];
+  const phi=Math.atan2(T[0]-hip0[0],-(T[1]-hip0[1])),aH=Math.atan2(H[0],-H[1]);
+  p.rot=phi-aH;const rH=rot(H,p.rot);
+  p.hx=T[0]-rH[0];p.hy=Math.min(T[1]-rH[1],p.gy-12*p.s);p.sx=p.hx;p.lift=Math.max(0,p.gy-p.hy-40*p.s);
+}
+let CROWD="";
+function crowd(){
+  if(CROWD)return CROWD;
+  try{const c=document.createElement("canvas");c.width=1000;c.height=240;const x=c.getContext("2d"),r=rng(777);
+    const g=x.createLinearGradient(0,0,0,240);g.addColorStop(0,"#0d1418");g.addColorStop(1,"#1d2a2e");x.fillStyle=g;x.fillRect(0,0,1000,240);
+    const cols=["#1d8a4b","#ffffff","#d7262e","#f6c445","#1f4fb4","#2a2f33","#3b4247","#e3ad8c","#8d5a3b","#6cc3ee","#ff7a1a"];
+    x.filter="blur(1.6px)";
+    for(let y=8;y<236;y+=12)for(let i=0;i<96;i++){const px=i*10.6+r()*8,py=y+r()*4;x.fillStyle=cols[Math.floor(r()*cols.length)];x.globalAlpha=.55+r()*.35;x.beginPath();x.ellipse(px,py,3.6,4.6,0,0,7);x.fill();x.fillStyle=SKIN[Math.floor(r()*5)];x.beginPath();x.arc(px,py-5,2.4,0,7);x.fill();}
+    CROWD=c.toDataURL("image/jpeg",.8);}catch(e){CROWD="data:,";}
+  return CROWD;
+}
+function background(r){
+  const words=["FÁILTE","UP THE TOWN","SPOT THE BALL","CRAIC FM","PÁIRC","ÉIRE ABÚ"];
+  const hc=["#0e4a52","#ff6a2b","#1d8a4b","#16263a"];
+  let h=`<image href="${crowd()}" x="0" y="0" width="1000" height="240" preserveAspectRatio="none"/>`;
+  const off=Math.floor(r()*4);
+  for(let i=0;i<6;i++){const x=i*172-20;h+=`<rect x="${x}" y="226" width="172" height="36" fill="${hc[(i+off)%4]}"/><text x="${x+86}" y="250" fill="#fff" font-family="Figtree,sans-serif" font-weight="800" font-size="15" text-anchor="middle" opacity=".92">${words[(i+off)%words.length]}</text>`;}
+  const edges=[262,280,302,330,365,410,465,530,605,700];
+  h+=`<rect x="0" y="262" width="1000" height="378" fill="#2d7a39"/>`;
+  for(let i=0;i<edges.length-1;i+=2)h+=`<rect x="0" y="${edges[i]}" width="1000" height="${edges[i+1]-edges[i]}" fill="#348841"/>`;
+  h+=`<rect x="-10" y="468" width="1020" height="4" fill="#f4f4ef" opacity=".85"/><rect x="-10" y="574" width="1020" height="6" fill="#f4f4ef" opacity=".8"/>`;
+  h+=`<polygon points="250,300 750,300 750,445 250,445" fill="rgba(10,20,20,.25)"/><g fill="url(#mesh)"><polygon points="250,300 750,300 750,445 250,445"/><polygon points="220,285 250,300 250,445 220,470"/><polygon points="780,285 750,300 750,445 780,470"/><polygon points="220,285 780,285 750,300 250,300"/></g>`;
+  h+=`<g stroke="#d9dcd6" stroke-width="2" opacity=".6"><line x1="250" y1="300" x2="250" y2="445"/><line x1="750" y1="300" x2="750" y2="445"/><line x1="250" y1="445" x2="750" y2="445"/><line x1="250" y1="445" x2="220" y2="470"/><line x1="750" y1="445" x2="780" y2="470"/></g>`;
+  h+=`<g stroke-linecap="square"><line x1="216" y1="283" x2="216" y2="471" stroke="#000" stroke-opacity=".25" stroke-width="10"/><line x1="220" y1="285" x2="220" y2="470" stroke="#fbfbf7" stroke-width="9"/><line x1="780" y1="285" x2="780" y2="470" stroke="#fbfbf7" stroke-width="9"/><line x1="220" y1="285" x2="780" y2="285" stroke="#fbfbf7" stroke-width="9"/><line x1="224" y1="288" x2="776" y2="288" stroke="#b9bdb6" stroke-width="2.5"/></g>`;
+  return h;
+}
+const DEFS=`<defs><pattern id="mesh" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 6 L6 0 L12 6 L6 12 Z" fill="none" stroke="rgba(255,255,255,.42)" stroke-width=".8"/></pattern>
+<radialGradient id="vig" cx="50%" cy="45%" r="70%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".45"/></radialGradient>
+<linearGradient id="lite" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3d6" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter></defs>`;
+const OVER=`<rect width="1000" height="640" fill="url(#lite)"/><rect width="1000" height="640" fill="url(#vig)"/><rect width="1000" height="640" filter="url(#grain)" opacity=".09" style="mix-blend-mode:overlay"/>`;
+
+function makeScene(seed,lvl){
+  const r=rng(seed),R=(a,b)=>a+r()*(b-a),pick=a=>a[Math.floor(r()*a.length)];
+  for(let i=0;i<3;i++)r();
+  const ka=Math.floor(r()*KITS.length);let kd=Math.floor(r()*KITS.length);if(kd===ka)kd=(kd+3)%KITS.length;
+  const A=KITS[ka],Dk=KITS[kd],G=pick(GK);
+  const type=lvl<=2?"header":lvl===3?pick(["header","high"]):pick(["high","low","header"]);
+  const gyB=R(495,585),kB=kAt(gyB),bx=R(270,730);
+  const by=type==="header"?gyB-123*kB-R(12,45)*kB:type==="high"?R(240,300):gyB-R(18,60)*kB;
+  const noise=[0,3,5,8,11,14][lvl]*D2R;
+  const N=()=>(r()*2-1)*noise;
+  const ps=[],mk=(o)=>{const s=1.4*kAt(o.gy);const p=Object.assign({s,skin:pick(SKIN),hair:pick(HAIR),noise:N(),lift:0},o);p.f=p.f||(bx>=p.gx?1:-1);ps.push(p);return p;};
+  const nearN=type==="header"?(lvl<=2?3:2):type==="low"?2:(lvl<=3?2:1);
+  for(let i=0;i<nearN;i++){
+    const side=i%2?1:-1,gx=bx+side*R(30,75)*kB*(i>1?1.9:1),gy=Math.min(632,gyB+R(-20,40));
+    const p=mk({gx,gy,kit:i%2?Dk:A,pose:type==="header"?"header":type==="low"?"lunge":(r()<.5?"jump":"stand")});
+    if(type==="header")placeUpright(p,by+R(4,20)*p.s/1.4);
+    else if(p.pose==="jump")placeUpright(p,gy-170*p.s/1.4*1.1);
+    else placeUpright(p);
+  }
+  /* keeper */
+  const gk=mk({gx:Math.max(270,Math.min(730,bx+R(-90,90))),gy:R(478,492),kit:G,gk:1,pose:"crouch"});
+  const miss=(lvl<=2?R(14,36):lvl===3?R(30,70):R(45,120))*kB,ma=R(0,6.28);
+  if(type==="low"){gk.f=bx>=gk.gx?1:-1;placeDive(gk,[bx+Math.cos(ma)*miss,Math.min(gk.gy-20,by+Math.abs(Math.sin(ma))*miss*.4)]);}
+  else if(by<390){gk.f=bx>=gk.gx?1:-1;placeDive(gk,[bx+Math.cos(ma)*miss,by+Math.sin(ma)*miss*.6]);}
+  else placeUpright(gk);
+  /* the rest of the box */
+  const nX=lvl<=2?2:R(0,1)<.5?1:2;
+  for(let i=0;i<nX;i++){
+    let gx=R(60,940);if(Math.abs(gx-bx)<160)gx=bx+(gx<bx?-1:1)*R(170,260);
+    gx=Math.max(50,Math.min(950,gx));
+    const p=mk({gx,gy:R(505,630),kit:i%2?A:Dk,pose:r()<.6?"run":"stand"});
+    if(lvl>=4&&i===0)p.decoy=(p.f>0?0:Math.PI)+R(-.9,.2);
+    placeUpright(p);
+  }
+  ps.sort((a,b)=>a.gy-b.gy);
+  let fig="";const rays=[];
+  ps.forEach(p=>{const d=drawPlayer(p,[bx,by]);fig+=d.svg;rays.push({h:d.head,a:d.ang,decoy:p.decoy!=null});});
+  return{svg:background(r)+fig,bx,by,br:8.6*kB,gyB,rays,type,lvl};
+}
+function ballSVG(x,y,r){
+  let p="";for(let i=0;i<5;i++){const a=-Math.PI/2+i*2*Math.PI/5;p+=`<circle cx="${(x+Math.cos(a)*r*.92).toFixed(1)}" cy="${(y+Math.sin(a)*r*.92).toFixed(1)}" r="${(r*.3).toFixed(1)}" fill="#1b1b1b"/>`;}
+  let pent="";for(let i=0;i<5;i++){const a=-Math.PI/2+i*2*Math.PI/5;pent+=(x+Math.cos(a)*r*.36).toFixed(1)+","+(y+Math.sin(a)*r*.36).toFixed(1)+" ";}
+  return `<g class="ballin" style="transform-origin:${x}px ${y}px"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><clipPath id="bc"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><g clip-path="url(#bc)">${p}</g><polygon points="${pent}" fill="#1b1b1b"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#222" stroke-width="1.2"/><circle cx="${x-r*.35}" cy="${y-r*.35}" r="${r*.35}" fill="#fff" opacity=".5"/></g>`;
+}
+
+/* ---------- game ---------- */
+const seedFor=n=>20261204+n*7919;
+/* real sample photos: Anefo collection, Nationaal Archief, public domain (CC0), via Wikimedia Commons.
+   bx,by,br = ball centre and radius in a 1000-wide frame, marked by hand before the ball was removed */
+const CC="https://commons.wikimedia.org/wiki/File:";
+const mk=(arr)=>arr.map(p=>Object.assign({img:"photos/"+p.id+"-noball.jpg",orig:"photos/"+p.id+".jpg",real:true},p));
+const RETRO_A=mk([
+ {id:"b27",h:655,bx:589,by:87,br:20,lvl:1,cap:"Netherlands v Switzerland, 3-0. Kees Kist heads the first goal.",src:CC+"Kees_Kist_maakt_met_een_kopbal_het_1e_doelpunt,_Bestanddeelnr_930-1895.jpg"},
+ {id:"b36",h:660,bx:540,by:76,br:22,lvl:2,cap:"Belgium v Netherlands qualifier, 0-2. A header under the floodlights.",src:CC+"Spelmoment_kopbal,_Bestanddeelnr_929-0942.jpg"},
+ {id:"b03",h:666,bx:504,by:126,br:26,lvl:3,cap:"Ajax v Feyenoord, 1-3. A header from Ajax's Piet Keizer.",src:CC+"Ajax-Feyenoord_1-3._Kopbal_van_Ajax-speler_Keizer,_Bestanddeelnr_924-5900.jpg"},
+ {id:"b24",h:665,bx:256,by:224,br:21,lvl:4,cap:"Ajax v Roda JC, 3-2. Frank Rijkaard heads the second goal.",src:CC+"Frank_Rijkaard_scoort_door_een_kopbal_het_tweede_doelpunt,_Bestanddeelnr_931-8192.jpg"},
+ {id:"b21",h:663,bx:350,by:179,br:20,lvl:5,cap:"Feyenoord v PSV, 1-1. Clyde Best scores with a header.",src:CC+"Feyenoord_tegen_PSV_1-1,_Clye_Best_scoort_met_kopbal,_Bestanddeelnr_929-3145.jpg"}
+]);
+const RETRO_B=mk([
+ {id:"b10",h:655,bx:257,by:222,br:27,lvl:1,cap:"DWS v Haarlem, 1-1. Jaski heads in for Haarlem.",src:CC+"DSW_tegen_Haarlem_1-1._Jaski_scoort_met_een_kopbal_voor_Haarlem,_Bestanddeelnr_923-0324.jpg"},
+ {id:"b09",h:662,bx:407,by:236,br:30,lvl:2,cap:"Ajax v NAC, 8-1. Johan Cruijff scores with a header.",src:CC+"Cruijff_scoort_met_een_kopbal,_Bestanddeelnr_921-6199.jpg"},
+ {id:"b01",h:662,bx:444,by:222,br:21,lvl:3,cap:"AZ'67 v Excelsior, KNVB Cup. Kees Kist scores with a header.",src:CC+"AZ67_tegen_Excelsior_(KNVB-beker)_Kees_Kist_scoort_met_kopbal,_Bestanddeelnr_929-6798.jpg"},
+ {id:"b08",h:661,bx:265,by:175,br:24,lvl:4,cap:"Ajax v FC Utrecht. Clarke heads it in to make it 5-1.",src:CC+"Clarke_scoort_5-1_met_een_kopbal,_Bestanddeelnr_930-1855.jpg"},
+ {id:"b17",h:663,bx:678,by:342,br:24,lvl:5,cap:"FC Twente v NAC, 5-2. A header from Johan Zuidema.",src:CC+"FC_Twente_tegen_NAC_5-2,_Kopbal_Johan_Zuidema,_Bestanddeelnr_927-1542.jpg"}
+]);
+/* colour photos: Wikimedia Commons, CC BY / CC BY-SA, credited on each reveal; ball removed (modified) */
+const CL=(a,l)=>({by:a,lic:l});
+const PHOTOS=mk([
+ {id:"c13",h:614,bx:601,by:60,br:49,lvl:1,cap:"Zenit v Lazio, Champions League, St Petersburg, November 2020.",cr:CL("Vyacheslav Evdokimov","CC BY-SA 3.0"),src:CC+"FC_Zenit_vs._SS_Lazio,_4_November_2020_-_052.jpg"},
+ {id:"c47",h:666,bx:428,by:64,br:34,lvl:2,cap:"Carl Zeiss Jena v VfL Wolfsburg, Frauen-Bundesliga, September 2024.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2024-09-14_Fu%C3%9Fball,_Frauen-Bundesliga,_FC_Carl_Zeiss_Jena_-_VfL_Wolfsburg_STP_4735_by_Stepro.jpg"},
+ {id:"c31",h:562,bx:526,by:85,br:28,lvl:3,cap:"FF USV Jena v SC Freiburg, Frauen-Bundesliga, May 2018.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2018-05-27_Fu%C3%9Fball,_Allianz_Frauen-Bundesliga,_FF_USV_Jena_-_SC_Freiburg_StP_6473_by_Stepro.jpg"},
+ {id:"c08",h:666,bx:571,by:49,br:31,lvl:4,cap:"Emily Sonnett rises for Portland Thorns, NWSL, September 2017.",cr:CL("Ray Terrill","CC BY-SA 2.0"),src:CC+"Emily_Sonnett_09-02-2017_(25541105608).jpg"},
+ {id:"c51",h:666,bx:278,by:136,br:20,lvl:5,cap:"Zagłębie Sosnowiec v Wisła Kraków, Polish 1st League, October 2022.",cr:CL("Krzysztof Popławski","CC BY 4.0"),src:CC+"Pojedynek_g%C5%82%C3%B3wkowy,_mecz_Zag%C5%82%C4%99bie_Sosnowiec_Wis%C5%82a_Krak%C3%B3w,_20_pa%C5%BAdziernika_2022.jpg"}
+]);
+const COLOUR_X=mk([
+ {id:"c28",h:666,bx:424,by:101,br:23,lvl:5,cap:"Go Ahead Eagles v Mamelodi Sundowns, pre-season friendly, July 2023.",cr:CL("Carlo Bruil","CC BY 2.0"),src:CC+"Go_Ahead_Eagles_-_Mamelodi_Sundowns_FC_-_53066455918.jpg"},
+ {id:"c46",h:666,bx:661,by:49,br:28,lvl:5,cap:"Germany v Iceland, Women's Nations League, September 2023.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2023-09-26_Fussball,_UEFA_Women%27s_Nations_League,_Deutschland_-_Island_IMG_6069.jpg"},
+ {"id": "d01", "h": 666, "bx": 372, "by": 127, "br": 70, "lvl": 1, "cap": "FF USV Jena v SC Freiburg, Frauen-Bundesliga, May 2018. A header from a corner.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2018-05-27_Fu%C3%9Fball,_Allianz_Frauen-Bundesliga,_FF_USV_Jena_-_SC_Freiburg_StP_6496_by_Stepro-2.jpg"},
+ {"id": "d04", "h": 666, "bx": 798, "by": 130, "br": 69, "lvl": 1, "cap": "Alexandra Popp heads for Germany against Chile, May 2019.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2019-05-30_Fussball,_Frauen_L%C3%A4nderspiel,_Deutschland_-_Chile_StP_1203_by_Stepro.jpg"},
+ {"id": "d05", "h": 666, "bx": 549, "by": 66, "br": 42, "lvl": 2, "cap": "RB Leipzig v FC Zürich, friendly in the rain, July 2019.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2019-07-12_Fu%C3%9Fball;_Freundschaftsspiel_RB_Leipzig_-_FC_Z%C3%BCrich_1DX_1052_by_Stepro.jpg"},
+ {"id": "d06", "h": 666, "bx": 663, "by": 99, "br": 34, "lvl": 3, "cap": "RB Leipzig v Zenit St Petersburg, Champions League, October 2019.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2019-10-23_Fu%C3%9Fball,_M%C3%A4nner,_UEFA_Champions_League,_RB_Leipzig_-_FC_Zenit_St._Petersburg_1DX_2549_by_Stepro.jpg"},
+ {"id": "d07", "h": 666, "bx": 598, "by": 52, "br": 30, "lvl": 4, "cap": "Yussuf Poulsen heads for RB Leipzig against Lyon, Champions League, October 2019.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"20191002_Fu%C3%9Fball,_M%C3%A4nner,_UEFA_Champions_League,_RB_Leipzig_-_Olympique_Lyonnais_by_Stepro_StP_0120.jpg"},
+ {"id": "d10", "h": 666, "bx": 552, "by": 59, "br": 28, "lvl": 3, "cap": "Dzsenifer Marozsán heads for Germany against Serbia, September 2021.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2021-09-21_Fussball,_Frauen,_L%C3%A4nderspiel,_Deutschland_-_Serbien_1DX_4837_by_Stepro.jpg"},
+ {"id": "d13", "h": 666, "bx": 715, "by": 58, "br": 26, "lvl": 4, "cap": "Nordi Mukiele heads for RB Leipzig against Borussia Dortmund, November 2021.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2021-11-06_Fu%C3%9Fball,_M%C3%A4nner,_1._Bundesliga,_RB_Leipzig_-_Borussia_Dortmund_1DX_1649_by_Stepro.jpg"},
+ {"id": "d15", "h": 666, "bx": 566, "by": 55, "br": 26, "lvl": 3, "cap": "1. FC Magdeburg v FSV Zwickau, 3. Liga, April 2022.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2022-04-24_Fu%C3%9Fball,_M%C3%A4nner,_3._Liga,_1._FC_Magdeburg_-_FSV_Zwickau_1DX_8428_by_Stepro.jpg"},
+ {"id": "d20", "h": 666, "bx": 358, "by": 55, "br": 31, "lvl": 2, "cap": "Marina Hegering rises for Wolfsburg at Carl Zeiss Jena, September 2024.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2024-09-14_Fu%C3%9Fball,_Frauen-Bundesliga,_FC_Carl_Zeiss_Jena_-_VfL_Wolfsburg_STP_4856_by_Stepro.jpg"},
+ {"id": "d22", "h": 666, "bx": 351, "by": 94, "br": 46, "lvl": 2, "cap": "Carl Zeiss Jena v Hoffenheim, Frauen-Bundesliga, September 2025.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2025-09-08_Fu%C3%9Fball,_Frauen-Bundesliga,_FC_Carl_Zeiss_Jena_-_TSG_1899_Hoffenheim_STP_6410.jpg"},
+ {"id": "d23", "h": 666, "bx": 406, "by": 60, "br": 23, "lvl": 4, "cap": "Felicia Sträßer heads for Carl Zeiss Jena against Hoffenheim, September 2025.",cr:CL("Steffen Prößdorf","CC BY-SA 4.0"),src:CC+"2025-09-08_Fu%C3%9Fball,_Frauen-Bundesliga,_FC_Carl_Zeiss_Jena_-_TSG_1899_Hoffenheim_STP_6494.jpg"},
+ {"id": "d31", "h": 666, "bx": 445, "by": 596, "br": 40, "lvl": 1, "cap": "Go Ahead Eagles v AZ, behind-closed-doors friendly, September 2023.",cr:CL("Carlo Bruil","CC BY 2.0"),src:CC+"Go_Ahead_Eagles_-_AZ_-_53170956863.jpg"},
+ {"id": "d44", "h": 666, "bx": 341, "by": 598, "br": 47, "lvl": 1, "cap": "Go Ahead Eagles v Feyenoord, Eredivisie, Deventer, April 2024.",cr:CL("Carlo Bruil","CC BY 2.0"),src:CC+"Go_Ahead_Eagles_-_Feyenoord_-_53679251124.jpg"},
+ {"id": "d58", "h": 750, "bx": 776, "by": 73, "br": 23, "lvl": 5, "cap": "Hiroto Yukie of Vanraure Hachinohe goes for a header, Japan, April 2025.",cr:CL("Mr.ちゅらさん","CC BY 4.0"),src:CC+"Heading_Shoot_of_Hiroto_Yukie.jpg"},
+ {"id": "d60", "h": 666, "bx": 711, "by": 82, "br": 69, "lvl": 2, "cap": "Portugal v Germany, men's Olympic football, Brasília, August 2016.",cr:CL("Andre Borges / Agência Brasília","CC BY 2.0"),src:CC+"Portugal_x_Alemanha_-_Futebol_masculino_-_Olimp%C3%ADadas_Rio_2016_(28342821753).jpg"},
+ {"id": "d65", "h": 666, "bx": 577, "by": 16, "br": 24, "lvl": 3, "cap": "Caloundra v Pacific Pines, Australia Cup qualifier, February 2026.",cr:CL("Patrick Gillett","CC BY-SA 4.0"),src:CC+"Caloundra_vs_Pacific_Pines_2026-02-21_1.jpg"},
+ {"id": "d66", "h": 666, "bx": 637, "by": 227, "br": 18, "lvl": 4, "cap": "Polish Navy v US Marines, friendly match in Gdynia, June 2018.",cr:CL("Staff Sgt. Dengrier Baez, US Marine Corps","public domain"),src:CC+"Oak_Hill_Sailors,_26th_MEU_Marines_kick_it_with_Polish_Navy_during_soccer_match_(4512424).jpg"},
+ {"id": "c07", "h": 666, "bx": 854, "by": 42, "br": 15, "lvl": 5, "cap": "FC Cincinnati v Richmond Kickers, USL, July 2017.",cr:CL("Hayden Schiff","CC BY 2.0"),src:CC+"CINvRIC_2017-07-09_-_Matt_Bahner_header_(41880831541).jpg"}
+]);
+const COLOUR=[...PHOTOS,...COLOUR_X];
+const byId=Object.fromEntries(COLOUR.map(p=>[p.id,p]));
+/* five days of five, one per level; day 1 is the original set */
+const DAYS=[["c13","c47","c31","c08","c51"],["d04","d60","d06","d07","d58"],["d31","d05","d10","d13","c28"],["d01","d22","d15","d23","c46"],["d44","d20","d65","d66","c07"]].map(d=>d.map(id=>byId[id]));
+const TODAY_SET=DAYS[((dayNo-1)%5+5)%5];
+const POOL=[...RETRO_A,...RETRO_B,...COLOUR.filter(p=>!TODAY_SET.includes(p))];
+let st,showClues=false;
+const LVL=["","Easy","Steady","Tricky","Hard","Savage"];
+function newDaily(){st={mode:"daily",scenes:TODAY_SET,w:DAILY_W,round:0,guesses:[],pending:null,revealed:false};
+  const d=store.daily;if(d&&d.day===TODAY){st.guesses=d.guesses;st.round=5;}}
+function newPractice(kind){const b=Math.floor(Math.random()*1e9);st={mode:"practice",kind:kind||"real",scenes:kind==="drawn"?[1,2,3,4,5].map(l=>makeScene(b+l*37,l)):POOL.map(p=>[Math.random(),p]).sort((a,b)=>a[0]-b[0]).slice(0,5).map(x=>x[1]).sort((a,b)=>a.lvl-b.lvl),w:[1,1,1,1,1],round:0,guesses:[],pending:null,revealed:false};}
+window.__stb={get st(){return st},total:()=>total()}; /* test hook */
+const maxPts=()=>st.w.reduce((a,b)=>a+b,0)*100;
+const total=()=>st.guesses.reduce((a,g)=>a+(g?g.pts:0),0);
+const done=()=>st.round>=5;
+function scoreOf(d,br){const e=Math.max(0,d-br);return e===0?100:Math.round(100*Math.exp(-e/KS));}
+const emo=s=>s>=95?"⚽":s>=80?"🟢":s>=55?"🟡":s>=30?"🟠":"🔴";
+function verdict(t){return t>=900?"Eyes like a hawk. Top bins.":t>=750?"Class. You read that like a centre-half.":t>=500?"Decent. A couple of wild ones.":t>=250?"Ah ref, where was it?":"Were you watching the right match?";}
+const GAME_URL="https://craic-the-map.onrender.com/spot/";
+function shareText(){return `⚽ Spot the Ball #${dayNo}\n${st.guesses.map(g=>emo(g.s)).join("")} ${total()}/1000\n${verdict(total())}\nCan you spot it? ${GAME_URL}`;}
+
+const svg=$("pic");
+function toSvg(cx,cy){const pt=svg.createSVGPoint();pt.x=cx;pt.y=cy;const m=svg.getScreenCTM();if(!m)return null;const p=pt.matrixTransform(m.inverse());return(p.x<0||p.x>1000||p.y<0||p.y>curH)?null:[p.x,p.y];}
+let curH=640;
+function cross(x,y,c){const s=13;return `<g stroke-linecap="round"><path d="M${x-s} ${y-s}L${x+s} ${y+s}M${x+s} ${y-s}L${x-s} ${y+s}" stroke="#fff" stroke-width="9"/><path d="M${x-s} ${y-s}L${x+s} ${y+s}M${x+s} ${y-s}L${x-s} ${y+s}" stroke="${c}" stroke-width="5"/></g>`;}
+function draw(){
+  if(done()&&st.mode==="daily"&&!st.scenes){return;}
+  const i=Math.min(st.round,4),sc=st.scenes[i];
+  let marks="";
+  if(st.revealed||done()){
+    const g=st.guesses[i];
+    if(showClues&&sc.rays)marks+=sc.rays.map(r=>`<line x1="${r.h[0]}" y1="${r.h[1]}" x2="${r.h[0]+Math.cos(r.a)*900}" y2="${r.h[1]+Math.sin(r.a)*900}" stroke="${r.decoy?"#ff6a2b":"#fff"}" stroke-width="2" stroke-dasharray="7 6" opacity=".75"/>`).join("");
+    if(!sc.real)marks+=`<ellipse cx="${sc.bx}" cy="${sc.gyB}" rx="${sc.br*1.4}" ry="${sc.br*.35}" fill="#000" opacity=".25"/>`;
+    if(g)marks+=`<line x1="${g.x}" y1="${g.y}" x2="${sc.bx}" y2="${sc.by}" stroke="#ffd166" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>`+cross(g.x,g.y,"#ff6a2b");
+    marks+=(sc.real?"":ballSVG(sc.bx,sc.by,sc.br))+`<circle cx="${sc.bx}" cy="${sc.by}" r="${sc.br+7}" fill="none" stroke="#ffd166" stroke-width="3"/>`;
+  }else if(st.pending)marks+=cross(st.pending[0],st.pending[1],"#ff6a2b");
+  const H=sc.real?sc.h:640;if(H!==curH){curH=H;svg.setAttribute("viewBox","0 0 1000 "+H);$("photo").style.aspectRatio="1000/"+H;}
+  const rev=st.revealed||done();
+  svg.innerHTML=sc.real?`<image href="${rev?sc.orig:sc.img}" x="0" y="0" width="1000" height="${sc.h}"/>`+marks:DEFS+sc.svg+OVER+marks;
+  $("tagp").hidden=false;$("tagp").textContent=(sc.real?"Photo ":"Drawn ")+(i+1)+" of 5";
+  $("hint").textContent=st.revealed||done()?"":st.pending?"Drag to fine-tune, then lock it in.":"Tap where the ball was. Follow the players' eyes.";
+}
+function credit(p){return p.cr?`Photo: ${esc(p.cr.by)}, ${esc(p.cr.lic)}, via Wikimedia Commons. Ball removed for the game.`:"Photo: Anefo / Nationaal Archief, public domain (CC0).";}
+function clueHTML(){const i=st.round,sc=st.scenes[i];const lv=sc.lvl;
+  return `<div class="clue"><div class="num">${i+1}<small>of 5</small></div><div class="name">Where was the ball?</div><div class="sub"><span class="stars">${"★".repeat(lv)}${"☆".repeat(5-lv)}</span> ${LVL[lv]}${st.w[i]>1?` · counts ×${st.w[i]}`:""}</div></div>`;}
+function resultHTML(){const g=st.guesses[st.round];const bw=(g.d/(2*st.scenes[st.round].br));
+  const msg=g.s>=95?"Right on it. Back of the net.":g.s>=80?"So close you could touch it.":g.s>=55?"In the right area.":g.s>=30?"Looking at the wrong player?":"Nowhere near. Where were you looking?";
+  return `<div class="result drop"><div class="pts">+${g.pts} <small>${st.w[st.round]>1?`(${g.s} ×${st.w[st.round]})`:"points"}</small></div><p><b>${g.s>=95?"Inside the ball":bw.toFixed(1)+" ball-widths away"}.</b> ${msg}</p>${st.scenes[st.round].real?`<p class="fact">${esc(st.scenes[st.round].cap)}</p><p class="foot">${credit(st.scenes[st.round])} <a href="${esc(st.scenes[st.round].src)}" target="_blank" rel="noopener">Source</a></p>`:`<label class="toggle"><input type="checkbox" id="clues" ${showClues?"checked":""}> Show where everyone was looking</label>`}</div>`;}
+function finalHTML(){const t=total(),daily=st.mode==="daily";
+  const list=`<ul class="learn">${st.guesses.map((g,i)=>`<li><span class="i">${i+1}</span><span>${emo(g.s)} ${LVL[st.scenes[i].lvl]} · ${g.s>=95?"inside the ball":(g.d/(2*st.scenes[i].br)).toFixed(1)+" ball-widths"}</span><span class="r">${g.pts}</span></li>`).join("")}</ul>`;
+  return `<div class="result final drop"><div class="pts">${t} <small>/ ${maxPts()}</small></div><p>${daily?verdict(t):"Practice round"}</p></div>${list}`+(daily?`<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="https://api.whatsapp.com/send?text=${encodeURIComponent(shareText())}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn alt" id="copy">Copy result</button></div><div class="end" style="margin-top:8px"><button class="chip" id="replay">Play today's again</button><button class="chip" id="toPractice">Five more real photos (old and colour)</button><button class="chip" id="toDrawn">Drawn goalmouths</button><a class="chip" href="/" style="text-decoration:none">Back to Craic the Map</a></div><p class="foot">There are 25 photos so far, so the daily five repeat every five days. Next game at midnight. Tap a round above the photo to look back at it.</p>`:`<div class="end" style="margin-top:10px">${st.kind==="drawn"?`<button class="btn" id="again">Five more drawn</button>`:`<button class="btn" id="toDrawn">Try drawn goalmouths</button>`}<button class="chip" id="toToday">Back to today</button></div>`);}
+function render(){
+  const fin=done();
+  $("rounds").innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<st.round||fin?"done":i===st.round?"now":""}"></i>`).join("");
+  $("navToday").setAttribute("aria-pressed",st.mode==="daily");$("navPractice").setAttribute("aria-pressed",st.mode==="practice");
+  const action=fin?"":st.revealed?`<button class="btn" id="go">${st.round<4?"Next photo":"See my score"}</button>`:`<button class="btn" id="go" ${st.pending?"":"disabled"}>Lock it in</button>`;
+  const sc=`<div class="score">${total()} <span>/ ${maxPts()} · ${st.mode==="daily"?"Day "+dayNo:"Practice"}</span></div>`;
+  const body=fin?finalHTML():clueHTML()+(st.revealed?resultHTML():`<p class="fact">${st.scenes[st.round].real?(st.scenes[st.round].cr?"A real match photo with the ball taken out.":"A real match photo from the 1960s to 80s with the ball taken out."):"A drawn goalmouth with the ball taken out."} Watch the keeper's hands, the players' eyes and where their feet are pointing. Inside the ball scores 100.</p>`);
+  $("side").innerHTML=`<div class="card">${body}</div>`+(fin?"":`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">${sc}${action}</div>`)+`<p class="foot">${st.mode==="daily"?"Today's five are real colour photos from Wikimedia Commons, used under their free licences, with the ball removed by a script. Every real photo has the ball in open space, so nothing had to be rebuilt behind it. Photos 3 to 5 count double and triple.":(st.kind==="drawn"?"Drawn goalmouths are made by code, so there's a new set every time.":"Five real photos picked at random: old Dutch league shots from the National Archive, plus some colour ones.")}</p>`;
+  $("top").innerHTML=`<div class="card">${body}</div>`;
+  $("bar").innerHTML=fin?"":sc+action;
+  document.querySelectorAll("#go").forEach(b=>b.onclick=go);
+  document.querySelectorAll("#clues").forEach(c=>c.onchange=()=>{showClues=c.checked;document.querySelectorAll("#clues").forEach(o=>o.checked=showClues);draw();});
+  document.querySelectorAll("#copy").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(shareText());b.textContent="Copied";}catch(e){b.textContent="Select the text above to copy";}});
+  document.querySelectorAll("#toPractice").forEach(b=>b.onclick=()=>{newPractice("real");render();draw();});
+  document.querySelectorAll("#again,#toDrawn").forEach(b=>b.onclick=()=>{newPractice("drawn");render();draw();});
+  document.querySelectorAll("#replay").forEach(b=>b.onclick=()=>{delete store.daily;save();newDaily();render();draw();});
+  document.querySelectorAll("#toToday").forEach(b=>b.onclick=()=>{newDaily();render();draw();});
+  if(fin){$("rounds").querySelectorAll("i").forEach((el,i)=>{el.style.cursor="pointer";el.onclick=()=>{viewRound=i;drawReview();};});drawReview();}
+}
+let viewRound=4;
+function drawReview(){const keep=st.round;st.round=viewRound;st.revealed=true;draw();st.round=keep;st.revealed=false;$("tagp").textContent=(st.scenes[viewRound].real?"Photo ":"Drawn ")+(viewRound+1)+" of 5 · "+st.guesses[viewRound].pts+" pts";}
+function go(){
+  if(!st.revealed){
+    const sc=st.scenes[st.round],[x,y]=st.pending,d=Math.hypot(x-sc.bx,y-sc.by),s=scoreOf(d,sc.br);
+    st.guesses[st.round]={x:Math.round(x),y:Math.round(y),d,s,pts:s*st.w[st.round]};st.revealed=true;st.pending=null;
+  }else{
+    st.round++;st.revealed=false;showClues=false;
+    if(done()){viewRound=4;if(st.mode==="daily"){store.daily={day:TODAY,guesses:st.guesses};save();}}
+  }
+  render();if(!done())draw();
+}
+/* tap and drag to place the X */
+let dragging=false;
+function place(e){if(done()||st.revealed)return;const p=toSvg(e.clientX,e.clientY);if(!p)return;st.pending=p;draw();document.querySelectorAll("#go").forEach(b=>b.disabled=false);}
+svg.addEventListener("pointerdown",e=>{dragging=true;try{svg.setPointerCapture(e.pointerId);}catch(_){}place(e);});
+svg.addEventListener("pointermove",e=>{if(dragging)place(e);});
+svg.addEventListener("pointerup",()=>{if(dragging){dragging=false;if(!done()&&!st.revealed)render();}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!$("sheet").hidden)return;if(e.key==="Escape")$("sheet").hidden=true;});
+
+/* how a real version would work */
+const HOW=`<div class="how"><h2>How a real version would work</h2>
+<p>The daily game uses 25 colour photos from Wikimedia Commons (CC BY, CC BY-SA or public domain, each credited on its reveal), five a day on a five-day cycle, one per difficulty level. Practice mixes old black-and-white shots from the Dutch National Archive's Anefo collection (CC0) with the colour photos you aren't playing today. I picked shots where the ball is in open space, marked each ball, then a short script copied in a matching patch of background from nearby, blended it and added grain. Shots where the ball overlaps a player, the net or a post looked patched, so they're left out. Practice can also draw its own goalmouths, so there's no end to them and no rights to worry about. A full version with real photos needs four things.</p>
+<h3>1. Photos you're allowed to use</h3>
+<ol><li><b>Local clubs and their photographers.</b> League of Ireland and grassroots clubs often have a volunteer or freelance photographer. A simple written licence ("you may crop, edit and show this in the game, credited") costs little and gives local flavour.</li>
+<li><b>Player-submitted photos.</b> An upload form where people tick that they took the photo and grant the licence. Needs moderation, and consent if children are in shot, so best left for later.</li>
+<li><b>Open-licence photos</b> from Wikimedia Commons (CC BY or CC BY-SA). Fine for testing, but few are close-up goalmouth shots, and each needs a credit line.</li>
+<li><b>Sports photo agencies</b> such as Sportsfile or INPHO. The best pictures, but paid per image, so only if the game takes off.</li></ol>
+<p>Avoid grabbing match photos from the web or TV: they belong to agencies and broadcasters.</p>
+<h3>2. Taking the ball out</h3>
+<ol><li>Mark the ball's centre and size first, and save them. That is the answer.</li>
+<li>Remove the ball and its shadow. By hand, Photoshop's Generative Fill or any content-aware fill takes a couple of minutes a photo. Automated, a detector finds the ball, a segmentation model masks it, and an inpainting model (for example LaMa) fills the gap.</li>
+<li>Check each one by eye. A smudge where the ball was gives the game away, so add a light grain over the whole photo, and maybe a few decoy retouches, like the old newspaper coupons did.</li></ol>
+<h3>3. Storing the answer</h3>
+<p>One row per photo: image, ball x and y as fractions of the width and height, ball radius, difficulty, credit, licence and the day it first appears. Scores use distance measured in ball-widths, so tight and wide shots are equally fair. In Craic the Map's setup (Render with Postgres) the server would hold the answer and only send it back after you lock in, so nobody can peek at it in the page code.</p>
+<h3>4. A new set every day</h3>
+<p>Five photos a day, easy to savage, scored out of 1,000 with the last three weighted, exactly like Craic the Map. The same least-recently-used schedule can deal them out. Five a day is about 150 photos a month, so sourcing is the bottleneck. Options: one real photo a day plus four drawn ones, or three photos a day.</p>
+<h3>Worth knowing</h3>
+<p>Keep it free with no prizes. Once there are prizes, spot-the-ball sits close to gambling and competition law, and you'd want advice first.</p></div>`;
+function openHow(){$("sheetBody").innerHTML=HOW;$("sheet").hidden=false;}
+$("navHow").onclick=openHow;$("sheetX").onclick=()=>$("sheet").hidden=true;$("sheet").onclick=e=>{if(e.target.id==="sheet")$("sheet").hidden=true;};
+$("navToday").onclick=()=>{newDaily();render();if(!done())draw();};
+$("navPractice").onclick=()=>{newPractice("real");render();draw();};
+
+newDaily();render();if(!done())draw();
+}
+</script>
+</body>
+</html>

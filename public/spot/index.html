@@ -44,6 +44,10 @@ a.chip{display:inline-flex;align-items:center}
 .stars{color:var(--hi);letter-spacing:1px}
 .photo{position:relative;border-radius:16px;overflow:hidden;background:#0b1a1c;aspect-ratio:1000/640;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 10px 30px -14px rgba(0,0,0,.5)}
 .photo svg{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.stage{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;border-radius:16px}
+.stage.pan .photo{touch-action:pan-x;border-radius:0}
+.panhint{position:absolute;right:10px;top:12px;background:rgba(0,0,0,.6);color:#fff;border-radius:8px;padding:4px 9px;font:700 12px Figtree,sans-serif;pointer-events:none}
+@media(max-width:859px){.app{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}.top.play .fact{display:none}.top.play .card{padding:10px 14px}.top.play .clue{margin-bottom:0}header{padding-block:8px 6px}}
 .hint{position:absolute;left:12px;right:12px;bottom:10px;color:#fff;font:600 13px Figtree,sans-serif;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .tagp{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.92);color:#10231f;border-radius:8px;padding:4px 10px;font:800 13px Figtree,sans-serif}
 .bar{position:sticky;bottom:0;background:var(--bg);z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:10px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap}
@@ -76,10 +80,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:
 .toggle{display:flex;align-items:center;gap:8px;font:600 14px Figtree,sans-serif;color:var(--soft);margin-top:10px;cursor:pointer}
 .toggle input{width:20px;height:20px;accent-color:var(--hi)}
 @media(min-width:860px){
-.app{height:100%;align-content:stretch;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);grid-template-rows:auto 1fr;column-gap:20px;padding-bottom:16px}
+.app{height:100%;align-content:stretch;grid-template-columns:minmax(0,1fr) minmax(300px,340px);grid-template-rows:auto 1fr;column-gap:20px;padding-bottom:16px}
 header{grid-column:1/-1}
-.stage{grid-row:2;grid-column:1;display:flex;align-items:flex-start}
-.photo{width:100%}
+.stage{grid-row:2;grid-column:1;display:flex;align-items:flex-start;justify-content:center;overflow:hidden}
 .side{display:flex;flex-direction:column;gap:12px;grid-row:2;grid-column:2;overflow:auto}
 .top,.bar{display:none}
 }
@@ -99,7 +102,7 @@ header{grid-column:1/-1}
     </div>
   </header>
   <div class="top" id="top"></div>
-  <div class="stage">
+  <div class="stage" id="stage">
     <div class="photo" id="photo">
       <svg id="pic" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" aria-label="Goalmouth photo with the ball removed. Tap where you think the ball was."></svg>
       <div class="tagp" id="tagp" hidden></div>
@@ -344,7 +347,7 @@ function shareText(){return `⚽ Spot the Ball #${dayNo}\n${st.guesses.map(g=>em
 
 const svg=$("pic");
 function toSvg(cx,cy){const pt=svg.createSVGPoint();pt.x=cx;pt.y=cy;const m=svg.getScreenCTM();if(!m)return null;const p=pt.matrixTransform(m.inverse());return(p.x<0||p.x>1000||p.y<0||p.y>curH)?null:[p.x,p.y];}
-let curH=640;
+let curH=640,lastScene=null,swiped=0;
 function cross(x,y,c){const s=13;return `<g stroke-linecap="round"><path d="M${x-s} ${y-s}L${x+s} ${y+s}M${x+s} ${y-s}L${x-s} ${y+s}" stroke="#fff" stroke-width="9"/><path d="M${x-s} ${y-s}L${x+s} ${y+s}M${x+s} ${y-s}L${x-s} ${y+s}" stroke="${c}" stroke-width="5"/></g>`;}
 function draw(){
   if(done()&&st.mode==="daily"&&!st.scenes){return;}
@@ -358,10 +361,12 @@ function draw(){
     marks+=(sc.real?"":ballSVG(sc.bx,sc.by,sc.br))+`<circle cx="${sc.bx}" cy="${sc.by}" r="${sc.br+7}" fill="none" stroke="#ffd166" stroke-width="3"/>`;
   }else if(st.pending)marks+=cross(st.pending[0],st.pending[1],"#ff6a2b");
   const H=sc.real?sc.h:640;if(H!==curH){curH=H;svg.setAttribute("viewBox","0 0 1000 "+H);$("photo").style.aspectRatio="1000/"+H;}
+  if(lastScene!==sc){lastScene=sc;swiped=0;requestAnimationFrame(()=>fit(true));}
+  if(st.revealed&&!done()){const stg=$("stage");if(stg.classList.contains("pan")){const g=st.guesses[i],mx=g?(g.x+sc.bx)/2:sc.bx;stg.scrollTo({left:mx/1000*$("photo").offsetWidth-stg.clientWidth/2,behavior:"smooth"});}}
   const rev=st.revealed||done();
   svg.innerHTML=sc.real?`<image href="${rev?sc.orig:sc.img}" x="0" y="0" width="1000" height="${sc.h}"/>`+marks:DEFS+sc.svg+OVER+marks;
   $("tagp").hidden=false;$("tagp").textContent=(sc.real?"Photo ":"Drawn ")+(i+1)+" of 5";
-  $("hint").textContent=st.revealed||done()?"":st.pending?"Drag to fine-tune, then lock it in.":"Tap where the ball was. Follow the players' eyes.";
+  $("hint").textContent=st.revealed||done()?"":st.pending?($("stage").classList.contains("pan")?"Tap again to move it, then lock it in.":"Drag to fine-tune, then lock it in."):"Tap where the ball was. Follow the players' eyes.";
 }
 function credit(p){return p.cr?`Photo: ${esc(p.cr.by)}, ${esc(p.cr.lic)}, via Wikimedia Commons. Ball removed for the game.`:"Photo: Anefo / Nationaal Archief, public domain (CC0).";}
 function clueHTML(){const i=st.round,sc=st.scenes[i];const lv=sc.lvl;
@@ -380,7 +385,7 @@ function render(){
   const sc=`<div class="score">${total()} <span>/ ${maxPts()} · ${st.mode==="daily"?"Day "+dayNo:"Practice"}</span></div>`;
   const body=fin?finalHTML():clueHTML()+(st.revealed?resultHTML():`<p class="fact">${st.scenes[st.round].real?(st.scenes[st.round].cr?"A real match photo with the ball taken out.":"A real match photo from the 1960s to 80s with the ball taken out."):"A drawn goalmouth with the ball taken out."} Watch the keeper's hands, the players' eyes and where their feet are pointing. Inside the ball scores 100.</p>`);
   $("side").innerHTML=`<div class="card">${body}</div>`+(fin?"":`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">${sc}${action}</div>`)+`<p class="foot">${st.mode==="daily"?"Today's five are real colour photos from Wikimedia Commons, used under their free licences, with the ball removed by a script. Every real photo has the ball in open space, so nothing had to be rebuilt behind it. Photos 3 to 5 count double and triple.":(st.kind==="drawn"?"Drawn goalmouths are made by code, so there's a new set every time.":"Five real photos picked at random: old Dutch league shots from the National Archive, plus some colour ones.")}</p>`;
-  $("top").innerHTML=`<div class="card">${body}</div>`;
+  $("top").innerHTML=`<div class="card">${body}</div>`;$("top").classList.toggle("play",!fin&&!st.revealed);requestAnimationFrame(()=>fit(false));
   $("bar").innerHTML=fin?"":sc+action;
   document.querySelectorAll("#go").forEach(b=>b.onclick=go);
   document.querySelectorAll("#clues").forEach(c=>c.onchange=()=>{showClues=c.checked;document.querySelectorAll("#clues").forEach(o=>o.checked=showClues);draw();});
@@ -406,9 +411,35 @@ function go(){
 /* tap and drag to place the X */
 let dragging=false;
 function place(e){if(done()||st.revealed)return;const p=toSvg(e.clientX,e.clientY);if(!p)return;st.pending=p;draw();document.querySelectorAll("#go").forEach(b=>b.disabled=false);}
-svg.addEventListener("pointerdown",e=>{dragging=true;try{svg.setPointerCapture(e.pointerId);}catch(_){}place(e);});
+let tap=null;
+const panMode=e=>e.pointerType!=="mouse"&&$("stage").classList.contains("pan");
+svg.addEventListener("pointerdown",e=>{if(panMode(e)){tap={x:e.clientX,y:e.clientY,sl:$("stage").scrollLeft};return;}dragging=true;try{svg.setPointerCapture(e.pointerId);}catch(_){}place(e);});
 svg.addEventListener("pointermove",e=>{if(dragging)place(e);});
-svg.addEventListener("pointerup",()=>{if(dragging){dragging=false;if(!done()&&!st.revealed)render();}});
+svg.addEventListener("pointerup",e=>{if(tap){const t=tap;tap=null;if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<10&&Math.abs($("stage").scrollLeft-t.sl)<6){place(e);if(!done()&&!st.revealed)render();}return;}if(dragging){dragging=false;if(!done()&&!st.revealed)render();}});
+svg.addEventListener("pointercancel",()=>{tap=null;dragging=false;});
+/* make the photo as big as the screen allows: fit the height on desktop; on phones go taller and let it scroll sideways */
+function fit(recentre){
+  const ph=$("photo"),stg=$("stage");if(!ph||!stg)return;
+  const desk=innerWidth>=860,H=curH,cw=stg.clientWidth;
+  const top=ph.getBoundingClientRect().top+scrollY;
+  const barH=desk?0:($("bar").offsetHeight||0);
+  const availH=Math.max(220,innerHeight-top-barH-(desk?16:6));
+  let w=availH*1000/H;
+  if(desk)w=Math.min(w,cw);else w=Math.max(cw,Math.min(w,cw*2));
+  w=Math.round(w);ph.style.width=w+"px";
+  const pan=!desk&&w>cw+4;stg.classList.toggle("pan",pan);
+  if(recentre)stg.scrollLeft=(w-cw)/2;
+  let hint=$("panhint");
+  if(pan&&recentre&&!done()&&!st.revealed){if(!hint){hint=document.createElement("div");hint.id="panhint";hint.className="panhint";hint.textContent="Swipe to see the whole photo ↔";ph.appendChild(hint);}}else if(!pan&&hint)hint.remove();
+  pinHints();
+}
+/* keep the overlays on the visible part of a photo that scrolls sideways */
+function pinHints(){const stg=$("stage"),cw=stg.clientWidth,sl=stg.scrollLeft,pan=stg.classList.contains("pan");
+  for(const id of ["hint","tagp"]){const el=$(id);if(el){el.style.left=(pan?sl+12:12)+"px";if(id==="hint")el.style.right=pan?"auto":"12px";if(id==="hint"&&pan)el.style.width=(cw-24)+"px";else if(id==="hint")el.style.width="";}}
+  const h=$("panhint");if(h){h.style.right="auto";h.style.top="12px";h.style.left=(sl+cw-h.offsetWidth-10)+"px";}}
+addEventListener("resize",()=>fit(false));
+
+$("stage").addEventListener("scroll",()=>{pinHints();if(++swiped>3){const h=$("panhint");if(h)h.remove();}},{passive:true});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!$("sheet").hidden)return;if(e.key==="Escape")$("sheet").hidden=true;});
 
 /* how a real version would work */

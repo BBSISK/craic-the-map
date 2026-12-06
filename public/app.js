@@ -179,6 +179,7 @@ function finish() {
   store.hist[TODAY] = total(); store.base[TODAY] = baseScore(); store.daily = { date: TODAY, st };
   const askSpot = store.spotAsked !== TODAY; store.spotAsked = TODAY; save();
   if (askSpot) setTimeout(() => { if (!sheet) openSheet("spot"); }, 2500);
+  api("/api/play", { id: pid(), day: TODAY, base: Math.max(0, Math.min(1000, Math.round(baseScore()))), county: store.county || "" }).catch(() => { });
   pushScore();
   if (!store.county && baseScore() > THRESHOLD) setTimeout(() => openSheet("league"), 1200);
 }

@@ -3,6 +3,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
+const crypto = require("crypto");
 
 const PORT = process.env.PORT || 3000;
 const MIN_PLAYERS = parseInt(process.env.MIN_PLAYERS || "1", 10);
@@ -124,6 +125,9 @@ async function setPlayer(id, county) {
   else await pool.query("INSERT INTO players(id,county) VALUES($1,$2) ON CONFLICT (id) DO UPDATE SET county=EXCLUDED.county", [id, county]);
   return { county, locked: false };
 }
+// Play counting: one log line per visit and per finished daily game, read by the daily player report.
+// The id is a one-way hash of the random browser id, so the log holds nothing personal.
+const tag = id => crypto.createHash("sha256").update(id).digest("hex").slice(0, 12);
 const THRESHOLD = 550; // only a five-round score over 55% goes into the league
 async function addScore(id, day, score, base) {
   const p = await getPlayer(id);
@@ -188,6 +192,7 @@ const server = http.createServer(async (req, res) => {
     const m = url.pathname.match(/^\/api\/player\/([^/]+)$/);
     if (req.method === "GET" && m) {
       if (!UUID.test(m[1])) return send(res, 400, { error: "bad id" });
+      console.log(`VISIT p=${tag(m[1])}`);
       const p = await getPlayer(m[1]);
       return send(res, 200, p ? { county: p.county, locked: await hasScored(m[1]) } : { county: null, locked: false });
     }
@@ -195,6 +200,14 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (!UUID.test(b.id || "") || !COUNTIES.includes(b.county)) return send(res, 400, { error: "bad input" });
       return send(res, 200, await setPlayer(b.id, b.county));
+    }
+    if (req.method === "POST" && url.pathname === "/api/play") {
+      const b = await body(req);
+      const base = Number(b.base);
+      if (!UUID.test(b.id || "") || !dayOk(b.day || "") || !Number.isInteger(base) || base < 0 || base > 1000) return send(res, 400, { error: "bad input" });
+      const c = COUNTIES.includes(b.county) ? b.county : "-";
+      console.log(`PLAY p=${tag(b.id)} day=${b.day} base=${base} county=${c}`);
+      return send(res, 200, { ok: true });
     }
     if (req.method === "POST" && url.pathname === "/api/score") {
       const b = await body(req);

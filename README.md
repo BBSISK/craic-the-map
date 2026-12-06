@@ -27,7 +27,7 @@ Run `npm test` after editing places. It checks every place sits in its stated co
 ## League rules
 
 - A daily game counts for the player's county only when the five main rounds score over 550 (55%).
-- The bonus round multiplies the score by x0.5 to x1.5 depending on closeness (break-even about 70 km), so it can cost points, so league scores run up to 1,500.
+- The bonus round multiplies the score by x0.5 to x1.5 depending on closeness (break-even about 75 km), so it can cost points, so league scores run up to 1,500.
 - Tables: today, week to date (from Monday), month to date and the last 3 months. A county's figure is the average of its counted games.
 
 ## Demo data

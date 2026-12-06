@@ -44,7 +44,7 @@ function inPoly(lon, lat, g) { const polys = g.type === "Polygon" ? [g.coordinat
 let COUNTIES = null;
 function countyAt(lon, lat) { if (!COUNTIES) return null; const f = COUNTIES.features.find(c => inPoly(lon, lat, c.geometry)); return f ? f.properties : null; }
 const provOf = c => Object.keys(PROV).find(p => PROV[p].includes(c));
-const closeness = km => km <= 1 ? 100 : Math.round(100 * Math.exp(-km / K));
+const closeness = km => km <= 5 ? 100 : Math.round(100 * Math.exp(-(km - 5) / K)); // full marks within 5 km, then decay from that edge
 function score(km, guessC, place) {
   let s = closeness(km), bonus = "";
   if (guessC) {
@@ -53,7 +53,7 @@ function score(km, guessC, place) {
   }
   return { s, bonus };
 }
-const multFor = s => Math.round((0.5 + s / 100) * 100) / 100; // bonus round: x0.5 (way off) to x1.5 (spot on); break-even about 70 km
+const multFor = s => Math.round((0.5 + s / 100) * 100) / 100; // bonus round: x0.5 (way off) to x1.5 (spot on); break-even about 75 km
 
 /* ---------- game selection ---------- */
 /* Daily games come from schedule.js, which stops a place coming back for at least SCHEDULE.window days. */
@@ -300,7 +300,7 @@ function menuHTML() {
   return `<h2>More</h2><div class="menu">${st && st.mode !== "daily" ? `<button class="btn alt" data-today>Back to today's game</button>` : ""}<button class="btn ghost" data-open="practice">Practice by category</button><button class="btn ghost" data-open="yest">Yesterday's answers</button><button class="btn ghost" data-open="how">How to play</button><a class="btn ghost" href="/spot/">⚽ Spot the Ball (new game)</a></div><p class="foot">Satellite imagery: Sentinel-2 cloudless by EOX (contains modified Copernicus Sentinel data). Irish names from the Placenames Database of Ireland, logainm.ie.</p>`;
 }
 function howHTML() {
-  return `<h2>How to play</h2><p>Each day there are five Irish places, from easy (cities) to hard (old forts and lakes). Find each one on the satellite map, tap to drop your pin, then press <b>Sin é</b> (that's it).</p><h3>Scoring</h3><p>Closer is better: within 1 km scores 100, 10 km about 90, 50 km about 60. Landing in the right county is worth at least 30. Rounds 3 to 5 count double and triple, for 1,000 in total.</p><h3>Bonus round</h3><p>After round 5 you can take on one very hard place. Your whole score is on the line and gets multiplied by how close you get: up to ×1.5 for a bullseye, ×1.0 at about 70 km, and down to ×0.5 if you're way off. It's optional, so only gamble if you're feeling lucky.</p><h3>County league</h3><p>Pick the county you play for. A daily game counts for your county when you score over 550 in the five main rounds. Your county's score is the average of its counted games, so a small county can beat Dublin.</p>`;
+  return `<h2>How to play</h2><p>Each day there are five Irish places, from easy (cities) to hard (old forts and lakes). Find each one on the satellite map, tap to drop your pin, then press <b>Sin é</b> (that's it).</p><h3>Scoring</h3><p>Closer is better: within 5 km scores 100, 10 km about 95, 50 km about 64. Landing in the right county is worth at least 30. Rounds 3 to 5 count double and triple, for 1,000 in total.</p><h3>Bonus round</h3><p>After round 5 you can take on one very hard place. Your whole score is on the line and gets multiplied by how close you get: up to ×1.5 for a bullseye, ×1.0 at about 75 km, and down to ×0.5 if you're way off. It's optional, so only gamble if you're feeling lucky.</p><h3>County league</h3><p>Pick the county you play for. A daily game counts for your county when you score over 550 in the five main rounds. Your county's score is the average of its counted games, so a small county can beat Dublin.</p>`;
 }
 function rangeLabel(r) { if (!r) return ""; return r[0] === r[1] ? shortDate(r[0]) : `${shortDate(r[0])} to ${shortDate(r[1])}`; }
 function leagueHTML() {
@@ -373,7 +373,7 @@ function scoreLine() {
 function panelHTML() {
   const daily = st.mode === "daily";
   if (st.phase === "offer") {
-    return `<div class="offer drop"><h2>🎲 Bonus round?</h2><p>One very hard place, and your <b>${fmt(baseScore())}</b> is on the line. Land within about 70 km to win points. Miss by more and you lose them, down to half your score.</p><div class="scale"><span>Way off ×0.5</span><span>~70 km ×1.0</span><span>Spot on ×1.5</span></div><div class="scalebar"></div><div class="end" style="margin-top:12px"><button class="btn" id="bonusYes">Risk it 🎲</button><button class="btn ghost" id="bonusNo">No thanks, keep ${fmt(baseScore())}</button></div></div>`;
+    return `<div class="offer drop"><h2>🎲 Bonus round?</h2><p>One very hard place, and your <b>${fmt(baseScore())}</b> is on the line. Land within about 75 km to win points. Miss by more and you lose them, down to half your score.</p><div class="scale"><span>Way off ×0.5</span><span>~75 km ×1.0</span><span>Spot on ×1.5</span></div><div class="scalebar"></div><div class="end" style="margin-top:12px"><button class="btn" id="bonusYes">Risk it 🎲</button><button class="btn ghost" id="bonusNo">No thanks, keep ${fmt(baseScore())}</button></div></div>`;
   }
   if (st.phase === "final") return finalHTML();
   const p = st.game[st.round], g = st.guesses[st.round];

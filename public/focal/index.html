@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cúpla Focal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE a daily game, sister to Craic the Map and Spot the Ball: bright but tidy
+   IDEA the cúpla focal everyone has from school, five words a day, easy to hard
+   COLOUR Craic's Atlantic #0e4a52 and grass greens, flame orange #ff6a2b for actions
+   TYPE Uncial Antiqua for the name, Figtree for everything else
+   LAYOUT one centred column on every screen: word card, guess box, clues, action bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7ef,#0b1a1c);--ink:light-dark(#10231f,#e8f1ea);--soft:light-dark(#4d6359,#a9bdb3);--panel:light-dark(#ffffff,#132a2c);--line:light-dark(#d5e0d2,#25423f);--sea:#0e4a52;--hi:#ff6a2b;--good:#2f9e55;--bad:#c8402f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:640px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding-block:12px 10px;flex-wrap:wrap}
+h1{font:400 clamp(26px,4vw,36px)/1.05 "Uncial Antiqua",Georgia,serif;margin:0}
+h1 b{color:var(--good);font-weight:400}
+h1 small{display:block;font:600 13px Figtree,sans-serif;color:var(--soft);margin-top:2px}
+h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+.meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Figtree,sans-serif;cursor:pointer;min-height:36px;text-decoration:none;display:inline-flex;align-items:center}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rounds{display:flex;gap:5px;margin-right:4px}
+.rounds i{width:24px;height:8px;border-radius:4px;background:var(--line)}
+.rounds i.done{background:var(--good)}.rounds i.miss{background:var(--bad)}
+.rounds i.now{background:var(--hi)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.wordcard{text-align:center;padding:22px 16px 18px;position:relative;overflow:hidden}
+.wordcard:before{content:"";position:absolute;inset:0 0 auto;height:6px;background:linear-gradient(90deg,var(--good) 0 33%,#f4f4ee 33% 66%,var(--hi) 66%);opacity:.9}
+.lvl{display:flex;justify-content:center;gap:10px;align-items:center;color:var(--soft);font:600 14px Figtree,sans-serif}
+.stars{color:var(--hi);letter-spacing:1px}
+.ga{font:800 clamp(40px,9vw,60px)/1.05 Figtree,sans-serif;letter-spacing:-.02em;margin:12px 0 6px;overflow-wrap:anywhere}
+.worth{font:600 14px Figtree,sans-serif;color:var(--soft)}
+.worth b{color:var(--ink);font-size:18px}
+.hear{font:600 13px Figtree,sans-serif;color:var(--soft)}
+.hear a{color:inherit}
+form.guess{display:flex;gap:8px;margin-top:12px}
+form.guess input{flex:1;font:600 18px Figtree,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);min-height:52px}
+form.guess input:focus{outline:none;border-color:var(--hi)}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.tries{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;min-height:8px}
+.tries s{background:light-dark(#fbe3df,#3a1f1b);color:var(--bad);border-radius:999px;padding:3px 10px;font:600 13px Figtree,sans-serif}
+.clues{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.clues li{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.clues .n{width:30px;height:30px;border-radius:8px;background:var(--sea);color:#fff;display:grid;place-items:center;font:800 14px Figtree,sans-serif}
+.clues .k{font:600 12px Figtree,sans-serif;color:var(--soft);text-transform:uppercase;letter-spacing:.06em}
+.letters{font:800 20px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.12em}
+.bar{position:sticky;bottom:0;background:var(--bg);z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:12px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;margin-top:6px}
+.btn{border:0;border-radius:12px;padding:12px 20px;font:800 16px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:48px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn:disabled{background:var(--line);color:var(--soft);cursor:default}
+.btn.alt{background:var(--sea)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.wa{background:#25d366;color:#08331a}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.score{font:800 18px Figtree,sans-serif;white-space:nowrap}
+.score span{color:var(--soft);font-weight:600;font-size:14px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.result{margin-top:12px}
+.result .pts{font:800 40px/1 Figtree,sans-serif;letter-spacing:-.02em}
+.result .pts small{font-size:16px;color:var(--soft);font-weight:600}
+.verdict{font:800 18px Figtree,sans-serif;margin:8px 0 0}
+.verdict.ok{color:var(--good)}.verdict.no{color:var(--bad)}
+.ans{font:800 22px Figtree,sans-serif;margin:6px 0 0}
+.also{color:var(--soft);font-size:14px;margin:2px 0 0}
+.fact{margin:10px 0 0;padding:10px 12px;border-left:4px solid var(--good);background:var(--bg);border-radius:0 10px 10px 0;font-size:15px}
+.final .pts{font-size:56px}
+.share{white-space:pre-wrap;overflow-wrap:anywhere;font:600 15px/1.5 Figtree,sans-serif;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.end{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.foot{color:var(--soft);font-size:13px;margin:10px 0 0}
+.learn{list-style:none;margin:10px 0 0;padding:0}
+.learn li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 10px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+.learn .i{width:28px;height:28px;border-radius:8px;background:var(--sea);color:#fff;font:800 14px Figtree,sans-serif;display:grid;place-items:center}
+.learn .w{font-weight:800}.learn .m{color:var(--soft);font-size:14px}
+.learn .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
+.sheet{position:fixed;inset:0;background:rgba(6,20,22,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.sheet-in{width:min(560px,100%);max-height:min(88vh,820px);overflow:auto;position:relative;padding:18px 18px 20px}
+.x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:800 16px Figtree,sans-serif;cursor:pointer}
+.how ol{padding-left:1.2em;margin:6px 0}.how li{margin:6px 0}.how p{margin:6px 0}
+@media(prefers-reduced-motion:no-preference){.drop{animation:drop .35s ease-out}@keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Cúpla <b>Focal</b><small>Guess the Irish word · a <a href="/" style="color:inherit">Craic the Map</a> game</small></h1>
+    <div class="meta">
+      <div class="rounds" id="rounds" aria-label="Word progress"></div>
+      <button class="chip" id="navToday">Today</button>
+      <button class="chip" id="navPractice">Practice</button>
+      <button class="chip" id="navHow">How to play</button>
+    </div>
+  </header>
+  <main id="main"></main>
+  <div class="bar" id="bar"></div>
+</div>
+<div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
+
+<script src="words.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Scoring: harder words are worth more (1000 in all). Each clue costs a quarter of the word's value,
+   each wrong guess a tenth; a word you get always keeps at least a tenth. Three wrong guesses and it's revealed. */
+const VAL=[100,150,200,250,300],CLUE_COST=.25,MISS_COST=.10,FLOOR=.10,MAX_MISS=3,NCLUES=3;
+const pad=n=>String(n).padStart(2,"0");
+function dayKey(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+const TODAY=dayKey();
+const dayNo=(()=>{const [y,m,d]=TODAY.split("-").map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,9))/864e5)+1;})();
+const LS="cuplafocal.v1";
+let store={};try{store=JSON.parse(localStorage.getItem(LS))||{};}catch(e){}
+function save(){try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}}
+function rng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647;}
+function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* ---------- daily words: one per level; each level runs through its 20 words in a fixed shuffled order ---------- */
+const BY=[1,2,3,4,5].map(l=>WORDS.map((w,i)=>w.l===l?i:-1).filter(i=>i>=0));
+const ORDER=BY.map((ids,k)=>shuffle(ids,rng(9001+k*7919)));
+function dailyIds(n){return ORDER.map(o=>o[((n-1)%o.length+o.length)%o.length]);}
+function practiceIds(){const r=Math.random,today=new Set(dailyIds(dayNo));return BY.map(ids=>{const c=ids.filter(i=>!today.has(i));return c[Math.floor(r()*c.length)];});}
+
+/* ---------- lenient marking ---------- */
+const STOP=new Set(["a","an","the","to","some","its","it","is","my","your","of"]);
+function norm(s){return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/&/g," and ").replace(/['’`]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
+function stem(w){if(w.length>4&&w.endsWith("ies"))return w.slice(0,-3)+"y";if(w.length>4&&/(ches|shes|sses|xes)$/.test(w))return w.slice(0,-2);if(w.length>3&&w.endsWith("s")&&!w.endsWith("ss"))return w.slice(0,-1);return w;}
+function words(s){const t=norm(s).split(" ").filter(Boolean);while(t.length>1&&STOP.has(t[0]))t.shift();return t.map(stem);}
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+function isRight(guess,answers){
+  const g=words(guess);if(!g.length)return false;
+  if(g.includes("not")||g.includes("no"))return false;
+  const gj=g.join(""),gs=g.join(" ");
+  for(const a of answers){
+    const w=words(a),aj=w.join(""),as=w.join(" ");
+    if(gj===aj)return true;                                      /* same words, ignoring spaces, case, fadas, plurals, articles */
+    const tol=aj.length>=9?2:aj.length>=5?1:0;
+    if(tol&&lev(gj,aj)<=tol)return true;                         /* small typos */
+    if(g.length<=4&&(" "+gs+" ").includes(" "+as+" "))return true; /* "a big dog" for dog */
+  }
+  return false;
+}
+
+/* ---------- game state ---------- */
+let st=null;
+function newGame(mode){
+  const ids=mode==="daily"?dailyIds(dayNo):practiceIds();
+  return{mode,day:TODAY,ids,i:0,rounds:ids.map(()=>({clues:0,misses:[],done:false,ok:false,pts:0}))};
+}
+function startDaily(){
+  const d=store.daily;
+  st=d&&d.day===TODAY?d:newGame("daily");
+  if(st.i>=5&&!st.view)st.view="end";
+  store.daily=st;save();render();
+}
+function startPractice(){st=newGame("practice");render();}
+const word=k=>WORDS[st.ids[k]];
+const R=()=>st.rounds[st.i];
+function worth(k){const r=st.rounds[k],v=VAL[k];return Math.round(v*Math.max(FLOOR,1-CLUE_COST*r.clues-MISS_COST*r.misses.length));}
+const total=()=>st.rounds.reduce((s,r)=>s+r.pts,0);
+function persist(){if(st.mode==="daily"){store.daily=st;save();}}
+
+function guess(text){
+  const r=R(),w=word(st.i);if(r.done)return;
+  text=text.trim();if(!text)return;
+  if(isRight(text,w.en)){r.ok=true;r.pts=worth(st.i);r.done=true;r.said=text;}
+  else{
+    if(r.misses.some(m=>norm(m)===norm(text))){flash();return;}
+    r.misses.push(text);
+    if(r.misses.length>=MAX_MISS){r.done=true;r.pts=0;}
+    else{persist();render();flash();return;}
+  }
+  persist();render();
+}
+function clue(){const r=R();if(r.done||r.clues>=NCLUES)return;r.clues++;persist();render();setTimeout(()=>{const f=$("g");if(f)f.focus();},0);}
+function giveUp(){const r=R();if(r.done)return;r.done=true;r.pts=0;r.gaveUp=true;persist();render();}
+function next(){st.i++;if(st.i>=5){st.view="end";finish();}persist();render();window.scrollTo({top:0,behavior:"smooth"});}
+function finish(){
+  if(st.mode!=="daily")return;
+  const s=store.stats=store.stats||{played:0,best:0,streak:0,last:null};
+  if(s.lastDay===TODAY)return;
+  const y=new Date(Date.now()-864e5),yk=y.getFullYear()+"-"+pad(y.getMonth()+1)+"-"+pad(y.getDate());
+  s.streak=s.lastDay===yk?s.streak+1:1;s.played++;s.best=Math.max(s.best,total());s.lastDay=TODAY;save();
+}
+function flash(){const f=$("g");if(!f)return;f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");f.select();}
+
+/* ---------- clues ---------- */
+function lettersOf(ans){return ans.split("").map((c,i)=>/[a-z]/i.test(c)?(i===0||/[\s-]/.test(ans[i-1])?c.toUpperCase():"_"):c===" "?" ":c).join(" ");}
+function clueHTML(w,n){
+  const items=[["Category",esc(w.cat)],["Clue",esc(w.clue)],["Letters",`<span class="letters">${esc(lettersOf(w.en[0]))}</span> <span class="k">${w.en[0].replace(/[^a-z]/gi,"").length} letters</span>`]];
+  return `<ul class="clues">${items.slice(0,n).map(([k,v],j)=>`<li class="drop"><span class="n">${j+1}</span><div><div class="k">${k}</div>${v}</div></li>`).join("")}</ul>`;
+}
+const hearURL=ga=>"https://www.teanglann.ie/en/fuaim/"+encodeURIComponent(ga.split(" ")[0]);
+
+/* ---------- rendering ---------- */
+function renderRounds(){
+  $("rounds").innerHTML=st.rounds.map((r,k)=>`<i class="${r.done?(r.ok?"done":"miss"):k===st.i?"now":""}" title="Word ${k+1}"></i>`).join("");
+  $("navToday").setAttribute("aria-pressed",st.mode==="daily");
+  $("navPractice").setAttribute("aria-pressed",st.mode==="practice");
+}
+function render(){
+  renderRounds();
+  if(st.view==="end")return renderEnd();
+  const k=st.i,w=word(k),r=R(),stars="★".repeat(k+1)+`<span style="opacity:.25">${"★".repeat(4-k)}</span>`;
+  let h=`<section class="card wordcard drop" aria-live="polite">
+    <div class="lvl"><span>Word ${k+1} of 5</span><span class="stars" aria-label="Level ${k+1} of 5">${stars}</span></div>
+    <div class="ga" lang="ga">${esc(w.ga)}</div>
+    ${r.done?"":`<div class="worth">Worth <b>${worth(k)}</b> of ${VAL[k]} points</div>`}
+    <div class="hear"><a href="${hearURL(w.ga)}" target="_blank" rel="noopener">🔊 Hear ${w.ga.includes(" ")?"“"+esc(w.ga.split(" ")[0])+"”":"it"} on teanglann.ie</a></div>
+  </section>`;
+  if(!r.done){
+    h+=`<form class="guess" id="gf" autocomplete="off"><input id="g" type="text" inputmode="text" enterkeyhint="go" autocapitalize="none" spellcheck="false" placeholder="What does it mean in English?" aria-label="Your answer in English"><button class="btn" type="submit">Guess</button></form>
+    <div class="tries">${r.misses.map(m=>`<s>${esc(m)}</s>`).join("")}${r.misses.length?`<span class="foot" style="margin:0">${MAX_MISS-r.misses.length} ${MAX_MISS-r.misses.length===1?"try":"tries"} left</span>`:""}</div>`;
+  }
+  h+=clueHTML(w,r.done?Math.max(r.clues,0):r.clues);
+  if(r.done){
+    const others=w.en.slice(1,6);
+    h+=`<section class="card result drop">
+      <div class="pts">${r.pts} <small>/ ${VAL[k]}</small></div>
+      <p class="verdict ${r.ok?"ok":"no"}">${r.ok?(r.clues===0&&!r.misses.length?"Ar fheabhas! Got it with no help.":"Maith thú! You got it."):(r.gaveUp?"No bother, here it is.":"Mí-ádh! Out of guesses.")}</p>
+      <p class="ans"><span lang="ga">${esc(w.ga)}</span> = ${esc(w.en[0])}</p>
+      ${others.length?`<p class="also">Also accepted: ${others.map(esc).join(", ")}</p>`:""}
+      <p class="fact">${esc(w.fact)}</p>
+    </section>`;
+  }
+  $("main").innerHTML=h;
+  const f=$("gf");if(f){f.onsubmit=e=>{e.preventDefault();guess($("g").value);};}
+  renderBar();
+  if(f&&!matchMedia("(pointer:coarse)").matches)$("g").focus();
+}
+function renderBar(){
+  const r=R(),b=$("bar");
+  const sc=`<div class="score">${total()} <span>/ 1000</span></div>`;
+  b.hidden=st.view==="end";if(b.hidden){b.innerHTML="";return;}
+  if(r.done){b.innerHTML=sc+`<button class="btn" id="next">${st.i<4?"Next word →":"See your score"}</button>`;$("next").onclick=next;$("next").focus();return;}
+  const left=NCLUES-r.clues;
+  b.innerHTML=sc+`<div class="acts"><button class="btn alt" id="clue" ${left?"":"disabled"}>💡 ${left?`Clue (−${Math.round(VAL[st.i]*CLUE_COST)})`:"No clues left"}</button><button class="btn ghost" id="give">Show me</button></div>`;
+  $("clue").onclick=clue;$("give").onclick=giveUp;
+}
+function emo(k){const r=st.rounds[k],f=r.pts/VAL[k];return !r.ok?"⬛":f>=1?"🟩":f>=.6?"🟨":f>=.3?"🟧":"🟥";}
+function verdict(t){return t>=900?"Ar fheabhas! You've more than a cúpla focal.":t>=700?"Go hiontach! Brilliant.":t>=500?"Maith thú! Well done.":t>=300?"Ag dul i bhfeabhas: getting better.":"Beidh lá eile ag an bPaorach: there'll be another day.";}
+const GAME_URL="https://craic-the-map.onrender.com/focal/";
+function shareText(){const c=st.rounds.reduce((s,r)=>s+r.clues,0);return `🗣️ Cúpla Focal #${dayNo}\n${st.rounds.map((_,k)=>emo(k)).join("")} ${total()}/1000${c?` · 💡${c}`:""}\n${verdict(total())}\nCan you beat me? ${GAME_URL}`;}
+const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
+function renderEnd(){
+  const t=total(),daily=st.mode==="daily";
+  const list=`<ul class="learn">${st.rounds.map((r,k)=>{const w=word(k);return `<li><span class="i">${k+1}</span><div><div class="w" lang="ga">${esc(w.ga)}</div><div class="m">${esc(w.en[0])}${r.clues?` · ${r.clues} clue${r.clues>1?"s":""}`:""}</div></div><span class="r">${emo(k)} ${r.pts}</span></li>`;}).join("")}</ul>`;
+  const s=store.stats;
+  let h=`<section class="card final drop"><h2>${daily?`Today's five, #${dayNo}`:"Practice round"}</h2><div class="result" style="margin-top:0"><div class="pts">${t} <small>/ 1000</small></div><p class="verdict">${verdict(t)}</p></div>${list}`;
+  if(daily){
+    h+=`<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share?`<button class="btn alt" id="nshare">Share…</button>`:""}<button class="btn alt" id="copy">Copy</button></div>
+    ${s?`<p class="foot">Played ${s.played} · best ${s.best} · streak ${s.streak} day${s.streak===1?"":"s"}</p>`:""}
+    <div class="end" style="margin-top:10px"><button class="chip" id="toPractice">Five more words</button><a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/spot/">⚽ Spot the Ball</a></div>
+    <p class="foot">New words at midnight. There are 100 words so far, 20 at each level.</p>`;
+  }else{
+    h+=`<div class="end" style="margin-top:12px"><button class="btn" id="toPractice">Five more words</button><button class="chip" id="toToday">Back to today</button></div>`;
+  }
+  h+=`</section>`;
+  $("main").innerHTML=h;$("bar").innerHTML="";$("bar").hidden=true;
+  const c=$("copy");if(c)c.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(shareText()).then(()=>{c.textContent="Copied ✓";});};
+  const n=$("nshare");if(n)n.onclick=()=>navigator.share({text:shareText()}).catch(()=>{});
+  const p=$("toPractice");if(p)p.onclick=startPractice;
+  const td=$("toToday");if(td)td.onclick=startDaily;
+}
+
+/* ---------- how to play ---------- */
+function howHTML(){return `<div class="how"><h2>How to play</h2><ol>
+<li>Each day you get five Irish words, from easy to hard. Type what each one means in English.</li>
+<li>Stuck? Ask for a clue: first the category, then a hint, then the letters. Each clue costs a quarter of that word's points.</li>
+<li>A wrong guess costs a tenth. After three wrong guesses the answer is shown.</li>
+<li>Harder words are worth more: 100, 150, 200, 250 and 300 points, 1000 in all.</li></ol>
+<p>Marking is lenient: capitals, fadas, "a" or "the", plurals and small typos don't matter, and close synonyms count.</p>
+<p class="foot">Tap 🔊 to hear a word spoken by a native speaker on teanglann.ie, the Foras na Gaeilge dictionary site.</p></div>`;}
+function openSheet(html){$("sheetBody").innerHTML=html;$("sheet").hidden=false;$("sheetX").focus();}
+function closeSheet(){$("sheet").hidden=true;}
+$("sheetX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet();};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
+$("navHow").onclick=()=>openSheet(howHTML());
+$("navToday").onclick=startDaily;
+$("navPractice").onclick=startPractice;
+
+if(!store.seenHow){store.seenHow=1;save();setTimeout(()=>openSheet(howHTML()),300);}
+startDaily();
+window.__cf={isRight,dailyIds,get st(){return st;},WORDS,dayNo};
+}
+</script>
+</body>
+</html>

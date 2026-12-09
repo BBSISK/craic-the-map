@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Have a Gander</title>
+<meta name="claude:search" content="A daily picture-reveal guessing game. A photo of a famous world landmark is hidden under a 4 by 4 grid of tiles, and one random tile lifts every five seconds. Guess the landmark as early as you can: fewer tiles means more points. Five landmarks a day, easy to hard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE a daily game, sister to Craic the Map, Spot the Ball and Cúpla Focal: bright but tidy
+   IDEA a postcard of a famous place hidden under sixteen tiles that lift one by one
+   COLOUR Craic's Atlantic #0e4a52 tiles over the photo, flame orange #ff6a2b for actions and the clock
+   TYPE Uncial Antiqua for the name, Figtree for everything else
+   LAYOUT one centred column: photo with tiles, clock bar, guess box with suggestions, action bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7ef,#0b1a1c);--ink:light-dark(#10231f,#e8f1ea);--soft:light-dark(#4d6359,#a9bdb3);--panel:light-dark(#ffffff,#132a2c);--line:light-dark(#d5e0d2,#25423f);--sea:#0e4a52;--sea2:#155f69;--hi:#ff6a2b;--good:#2f9e55;--bad:#c8402f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:720px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding-block:12px 10px;flex-wrap:wrap}
+h1{font:400 clamp(26px,4vw,36px)/1.05 "Uncial Antiqua",Georgia,serif;margin:0}
+h1 b{color:var(--hi);font-weight:400}
+h1 small{display:block;font:600 13px Figtree,sans-serif;color:var(--soft);margin-top:2px}
+h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+.meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Figtree,sans-serif;cursor:pointer;min-height:36px;text-decoration:none;display:inline-flex;align-items:center}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rounds{display:flex;gap:5px;margin-right:4px}
+.rounds i{width:24px;height:8px;border-radius:4px;background:var(--line)}
+.rounds i.done{background:var(--good)}.rounds i.miss{background:var(--bad)}.rounds i.now{background:var(--hi)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px;font:600 14px Figtree,sans-serif;color:var(--soft)}
+.stars{color:var(--hi);letter-spacing:1px}
+.worth b{color:var(--ink);font-size:18px}
+/* the photo and its tiles */
+.frame{position:relative;margin:0 auto;border-radius:12px;overflow:hidden;background:var(--sea);box-shadow:0 10px 30px -12px rgba(6,30,34,.55);max-height:62vh;max-width:100%}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr)}
+.tiles i{background:var(--sea);border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;color:rgba(255,255,255,.28);font:800 clamp(14px,3vw,22px) Figtree,sans-serif;font-style:normal;transition:opacity .45s ease,transform .45s ease}
+.tiles i:nth-child(odd){background:var(--sea2)}
+.tiles i:nth-child(8n+2),.tiles i:nth-child(8n+4),.tiles i:nth-child(8n+5),.tiles i:nth-child(8n+7){background:var(--sea2)}
+.tiles i:nth-child(8n+1),.tiles i:nth-child(8n+3),.tiles i:nth-child(8n+6),.tiles i:nth-child(8n+8){background:var(--sea)}
+.tiles i.off{opacity:0;transform:scale(.85)}
+.tiles i.fresh{animation:pop .5s ease}
+@keyframes pop{0%{opacity:1;transform:none;box-shadow:inset 0 0 0 4px var(--hi)}100%{opacity:0;transform:scale(.85)}}
+.go{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px;text-align:center;color:#fff;padding:16px;background:rgba(6,30,34,.35)}
+.go p{margin:0;font:600 15px Figtree,sans-serif;max-width:30ch}
+.loading{font:600 14px Figtree,sans-serif;color:#fff}
+.clock{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:10px}
+.clock i{display:block;height:100%;width:0;background:var(--hi);border-radius:4px}
+.clocktxt{display:flex;justify-content:space-between;font:600 13px Figtree,sans-serif;color:var(--soft);margin-top:4px;gap:8px}
+/* guessing */
+.gwrap{position:relative;margin-top:12px}
+form.guess{display:flex;gap:8px}
+form.guess input{flex:1;font:600 18px Figtree,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);min-height:52px}
+form.guess input:focus{outline:none;border-color:var(--hi)}
+.sugg{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.sugg li{padding:8px 14px;border-radius:999px;cursor:pointer;font:600 15px Figtree,sans-serif;min-height:40px;display:flex;align-items:center;background:var(--panel);border:1px solid var(--line)}
+.sugg li[aria-selected=true],.sugg li:hover{border-color:var(--hi);background:light-dark(#fff1ea,#33231b)}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.tries{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;min-height:8px;align-items:center}
+.tries s{background:light-dark(#fbe3df,#3a1f1b);color:var(--bad);border-radius:999px;padding:3px 10px;font:600 13px Figtree,sans-serif}
+.bar{position:sticky;bottom:0;background:var(--bg);z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:12px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;margin-top:6px}
+.btn{border:0;border-radius:12px;padding:12px 20px;font:800 16px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:48px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn:disabled{background:var(--line);color:var(--soft);cursor:default}
+.btn.alt{background:var(--sea)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.wa{background:#25d366;color:#08331a}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.score{font:800 18px Figtree,sans-serif;white-space:nowrap}
+.score span{color:var(--soft);font-weight:600;font-size:14px}
+.result{margin-top:12px}
+.result .pts{font:800 40px/1 Figtree,sans-serif;letter-spacing:-.02em}
+.result .pts small{font-size:16px;color:var(--soft);font-weight:600}
+.verdict{font:800 18px Figtree,sans-serif;margin:8px 0 0}
+.verdict.ok{color:var(--good)}.verdict.no{color:var(--bad)}
+.ans{font:800 22px Figtree,sans-serif;margin:6px 0 0}
+.ans span{display:block;font:600 15px Figtree,sans-serif;color:var(--soft)}
+.fact{margin:10px 0 0;padding:10px 12px;border-left:4px solid var(--hi);background:var(--bg);border-radius:0 10px 10px 0;font-size:15px}
+.credit{color:var(--soft);font-size:13px;margin:8px 0 0}
+.credit a{color:inherit}
+.final .pts{font-size:56px}
+.share{white-space:pre-wrap;overflow-wrap:anywhere;font:600 15px/1.5 Figtree,sans-serif;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.end{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.foot{color:var(--soft);font-size:13px;margin:10px 0 0}
+.learn{list-style:none;margin:10px 0 0;padding:0}
+.learn li{display:grid;grid-template-columns:56px 1fr auto;gap:2px 12px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+.learn .th{width:56px;height:42px;border-radius:8px;object-fit:cover;background:var(--sea)}
+.learn .w{font-weight:800}.learn .m{color:var(--soft);font-size:14px}
+.learn .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
+.learn .c{grid-column:2/4;color:var(--soft);font-size:12px}
+.learn .c a{color:inherit}
+.sheet{position:fixed;inset:0;background:rgba(6,20,22,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.sheet-in{width:min(560px,100%);max-height:min(88vh,820px);overflow:auto;position:relative;padding:18px 18px 20px}
+.x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:800 16px Figtree,sans-serif;cursor:pointer}
+.how ol{padding-left:1.2em;margin:6px 0}.how li{margin:6px 0}.how p{margin:6px 0}
+@media(prefers-reduced-motion:no-preference){.drop{animation:drop .35s ease-out}@keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}}
+@media(prefers-reduced-motion:reduce){.shake,.tiles i.fresh{animation:none}.tiles i{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Have a <b>Gander</b><small>Name the landmark · a <a href="/" style="color:inherit">Craic the Map</a> game</small></h1>
+    <div class="meta">
+      <div class="rounds" id="rounds" aria-label="Landmark progress"></div>
+      <button class="chip" id="navToday">Today</button>
+      <button class="chip" id="navPractice">Practice</button>
+      <button class="chip" id="navHow">How to play</button>
+    </div>
+  </header>
+  <main id="main"></main>
+  <div class="bar" id="bar"></div>
+</div>
+<div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
+
+<script src="landmarks.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Scoring: five landmarks worth 100/150/200/250/300 (1000 in all). You get the full value if you name it
+   with one tile showing, and a sixteenth less for every extra tile. A wrong guess lifts another tile straight away.
+   Three wrong guesses and the round is over. */
+const VAL=[100,150,200,250,300],N=16,STEP=5000,MAX_MISS=3;
+const PHOTO=id=>(window.GANDER_PHOTOS&&GANDER_PHOTOS[id])||"photos/"+id+".jpg";
+const pad=n=>String(n).padStart(2,"0");
+function dayKey(t){const d=t?new Date(t):new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+const TODAY=dayKey();
+const dayNo=(()=>{const [y,m,d]=TODAY.split("-").map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,9))/864e5)+1;})();
+const LS="gander.v1";
+let store={};try{store=JSON.parse(localStorage.getItem(LS))||{};}catch(e){}
+function save(){try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}}
+function rng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647;}
+function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* ---------- daily set: one landmark per level, each level cycles through its 6 in a fixed shuffled order ---------- */
+const BY=[1,2,3,4,5].map(l=>LANDMARKS.map((w,i)=>w.l===l?i:-1).filter(i=>i>=0));
+const ORDER=BY.map((ids,k)=>shuffle(ids,rng(4242+k*7919)));
+function dailyIds(n){return ORDER.map(o=>o[((n-1)%o.length+o.length)%o.length]);}
+function practiceIds(){const today=new Set(dailyIds(dayNo));return BY.map(ids=>{const c=ids.filter(i=>!today.has(i));return c[Math.floor(Math.random()*c.length)];});}
+/* tile order: the same for everyone on a given day, so shared scores are fair */
+function tileOrder(mode,k){const r=mode==="daily"?rng(dayNo*97+k*13+5):Math.random;return shuffle([...Array(N).keys()],r);}
+
+/* ---------- lenient marking ---------- */
+const STOP=new Set(["the","a","an","of","de","la","le","di","el","at","in"]);
+function norm(s){return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/&/g," and ").replace(/['’`.]/g,"").replace(/\bst\b/g,"saint").replace(/\bmt\b/g,"mount").replace(/[^a-z0-9]+/g," ").trim();}
+function key(s){return norm(s).split(" ").filter(w=>w&&!STOP.has(w)).join("");}
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+function isRight(guess,lm){
+  const g=key(guess);if(g.length<3)return false;
+  for(const a of [lm.name,...lm.alt]){
+    const k=key(a);
+    if(g===k)return true;
+    const tol=k.length>=12?2:k.length>=6?1:0;
+    if(tol&&lev(g,k)<=tol)return true;
+  }
+  return false;
+}
+/* suggestion list: every answer's main name plus decoys, so the list never gives the game away */
+const NAMES=[...new Set([...LANDMARKS.map(l=>l.name),...DECOY])].sort((a,b)=>a.localeCompare(b));
+function suggest(q){
+  const n=norm(q);if(n.length<2)return[];
+  const starts=[],inside=[];
+  for(const name of NAMES){const m=norm(name);if(m.startsWith(n)||m.split(" ").some(w=>w.startsWith(n)))starts.push(name);else if(m.includes(n))inside.push(name);}
+  return [...starts,...inside].slice(0,6);
+}
+
+/* ---------- game state ---------- */
+let st=null,timer=null,lastTick=0;
+function newGame(mode){
+  const ids=mode==="daily"?dailyIds(dayNo):practiceIds();
+  return{mode,day:TODAY,ids,i:0,rounds:ids.map((_,k)=>({order:tileOrder(mode,k),shown:0,misses:[],done:false,ok:false,pts:0,started:false,ms:0}))};
+}
+function startDaily(){
+  stop();
+  const d=store.daily;
+  st=d&&d.day===TODAY?d:newGame("daily");
+  if(st.i>=5)st.view="end";
+  store.daily=st;save();render();
+}
+function startPractice(){stop();st=newGame("practice");render();}
+const lm=k=>LANDMARKS[st.ids[k]];
+const R=()=>st.rounds[st.i];
+const worth=(k,shown)=>Math.round(VAL[k]*(N+1-Math.max(1,shown))/N);
+const total=()=>st.rounds.reduce((s,r)=>s+r.pts,0);
+function persist(){if(st.mode==="daily"){store.daily=st;save();}}
+
+/* the clock: a tile lifts every 5 seconds; it pauses while the page is hidden */
+function go(){const r=R();r.started=true;if(!r.shown)r.shown=1;r.ms=0;persist();render();run();}
+function run(){stop();lastTick=performance.now();timer=setInterval(tick,100);}
+function stop(){if(timer){clearInterval(timer);timer=null;}}
+function tick(){
+  const r=R();if(!r||r.done||!r.started||document.hidden){lastTick=performance.now();return;}
+  const now=performance.now();r.ms+=now-lastTick;lastTick=now;
+  if(r.shown<N&&r.ms>=STEP){r.ms=0;lift();}
+  drawClock();
+}
+function lift(){const r=R();if(r.shown>=N)return;r.shown++;persist();drawTiles(true);drawWorth();}
+document.addEventListener("visibilitychange",()=>{lastTick=performance.now();});
+
+function guess(text){
+  const r=R(),w=lm(st.i);if(r.done||!r.started)return;
+  text=text.trim();if(!text)return;
+  hideSugg();
+  if(isRight(text,w)){r.ok=true;r.pts=worth(st.i,r.shown);r.done=true;r.said=text;return finishRound();}
+  if(r.misses.some(m=>key(m)===key(text))){flash();return;}
+  r.misses.push(text);
+  if(r.misses.length>=MAX_MISS){r.pts=0;r.done=true;return finishRound();}
+  r.ms=0;lift();persist();
+  $("g").value="";drawTries();flash();
+}
+function giveUp(){const r=R();if(r.done)return;r.done=true;r.pts=0;r.gaveUp=true;finishRound();}
+function finishRound(){stop();persist();render();}
+function next(){st.i++;if(st.i>=5){st.view="end";finish();}persist();render();window.scrollTo({top:0,behavior:"smooth"});}
+function finish(){
+  if(st.mode!=="daily")return;
+  const s=store.stats=store.stats||{played:0,best:0,streak:0};
+  if(s.lastDay===TODAY)return;
+  const yk=dayKey(Date.now()-864e5);
+  s.streak=s.lastDay===yk?s.streak+1:1;s.played++;s.best=Math.max(s.best,total());s.lastDay=TODAY;save();
+}
+function flash(){const f=$("g");if(!f)return;f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");f.focus();}
+
+/* ---------- rendering ---------- */
+function renderRounds(){
+  $("rounds").innerHTML=st.rounds.map((r,k)=>`<i class="${r.done?(r.ok?"done":"miss"):k===st.i&&st.view!=="end"?"now":""}" title="Landmark ${k+1}"></i>`).join("");
+  $("navToday").setAttribute("aria-pressed",st.mode==="daily");
+  $("navPractice").setAttribute("aria-pressed",st.mode==="practice");
+}
+function frameStyle(w){
+  /* keep the photo's own shape, but no taller than 3:4 and no wider than 16:9 */
+  const ar=Math.min(16/9,Math.max(3/4,w.w/w.h));
+  return `aspect-ratio:${ar.toFixed(4)};width:min(100%,calc(62vh * ${ar.toFixed(4)}))`;
+}
+function credit(w){return `Photo: ${esc(w.by)}, ${w.licUrl?`<a href="${esc(w.licUrl)}" target="_blank" rel="noopener">${esc(w.lic)}</a>`:esc(w.lic)}, via <a href="${esc(w.src)}" target="_blank" rel="noopener">Wikimedia Commons</a> (resized).`;}
+function render(){
+  renderRounds();
+  if(st.view==="end")return renderEnd();
+  const k=st.i,w=lm(k),r=R(),stars="★".repeat(k+1)+`<span style="opacity:.25">${"★".repeat(4-k)}</span>`;
+  let h=`<section class="card drop">
+    <div class="top"><span>Landmark ${k+1} of 5 <span class="stars" aria-label="Level ${k+1} of 5">${stars}</span></span><span class="worth" id="worth"></span></div>
+    <div class="frame" style="${frameStyle(w)}">
+      <img id="ph" src="${esc(PHOTO(w.id))}" alt="${r.done?esc(w.name):"A hidden landmark"}" draggable="false">
+      <div class="tiles" id="tiles" aria-hidden="true">${[...Array(N)].map((_,t)=>`<i>${t+1}</i>`).join("")}</div>
+      ${r.started||r.done?"":`<div class="go" id="gobox"><span class="loading" id="ld">Loading photo…</span><button class="btn" id="go" hidden>Start the clock</button><p>A tile lifts every 5 seconds. Guess early for more points.</p></div>`}
+    </div>
+    ${r.done?"":`<div class="clock" aria-hidden="true"><i id="clk"></i></div><div class="clocktxt"><span id="ctxt"></span><span id="ntiles"></span></div>`}`;
+  if(!r.done){
+    h+=`<div class="gwrap"><form class="guess" id="gf" autocomplete="off"><input id="g" type="text" role="combobox" aria-controls="sugg" aria-expanded="false" aria-autocomplete="list" enterkeyhint="go" autocapitalize="words" spellcheck="false" placeholder="Name the landmark" aria-label="Your guess" ${r.started?"":"disabled"}><button class="btn" type="submit" ${r.started?"":"disabled"}>Guess</button></form><ul class="sugg" id="sugg" role="listbox" aria-label="Suggestions" hidden></ul></div>
+    <div class="tries" id="tries"></div>`;
+  }else{
+    h+=`<div class="result drop">
+      <div class="pts">${r.pts} <small>/ ${VAL[k]}</small></div>
+      <p class="verdict ${r.ok?"ok":"no"}">${r.ok?(r.shown<=2?"Unreal! Barely a glimpse.":r.shown<=6?"Maith thú! Sharp eyes.":r.shown<=11?"Got it!":"Got there in the end."):(r.gaveUp?"No bother, here it is.":"Mí-ádh! Out of guesses.")}${r.ok?` <span style="color:var(--soft);font-weight:600">${r.shown} of 16 tiles</span>`:""}</p>
+      <p class="ans">${esc(w.name)}<span>${esc(w.place)}</span></p>
+      <p class="fact">${esc(w.fact)}</p>
+      <p class="credit">${credit(w)}</p>
+    </div>`;
+  }
+  h+=`</section>`;
+  $("main").innerHTML=h;
+  drawTiles(false);drawWorth();drawClock();
+  if(!r.done)drawTries();
+  wire();
+  renderBar();
+}
+function wire(){
+  const r=R(),img=$("ph"),gb=$("go");
+  if(gb){
+    const ready=()=>{$("ld").hidden=true;gb.hidden=false;if(!matchMedia("(pointer:coarse)").matches)gb.focus();};
+    if(img.complete&&img.naturalWidth)ready();else{img.onload=ready;img.onerror=()=>{$("ld").textContent="Photo didn't load. Try again later.";};}
+    gb.onclick=go;
+  }
+  const f=$("gf");if(!f)return;
+  const inp=$("g");
+  f.onsubmit=e=>{e.preventDefault();const s=$("sugg"),sel=s&&!s.hidden&&s.querySelector("[aria-selected=true]");guess(sel?sel.dataset.v:inp.value);};
+  inp.oninput=()=>showSugg(inp.value);
+  inp.onkeydown=e=>{
+    const s=$("sugg");if(s.hidden)return;const items=[...s.children];let i=items.findIndex(li=>li.getAttribute("aria-selected")==="true");
+    if(["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();i=e.key==="ArrowDown"?(i+1)%items.length:(i<=0?items.length-1:i-1);items.forEach((li,j)=>li.setAttribute("aria-selected",j===i));}
+    else if(e.key==="Escape"){hideSugg();}
+  };
+  inp.onblur=()=>setTimeout(hideSugg,150);
+  if(r.started&&!r.done){run();if(!matchMedia("(pointer:coarse)").matches)inp.focus();}
+}
+function showSugg(q){
+  const s=$("sugg"),list=suggest(q);
+  if(!list.length){hideSugg();return;}
+  const n=norm(q);
+  s.innerHTML=list.map(v=>`<li role="option" aria-selected="false" data-v="${esc(v)}">${esc(v)}</li>`).join("");
+  s.hidden=false;$("g").setAttribute("aria-expanded","true");
+  [...s.children].forEach(li=>li.onmousedown=e=>{e.preventDefault();guess(li.dataset.v);});
+}
+function hideSugg(){const s=$("sugg");if(s){s.hidden=true;s.innerHTML="";}const g=$("g");if(g)g.setAttribute("aria-expanded","false");}
+function drawTiles(animate){
+  const r=R(),t=$("tiles");if(!t)return;
+  const open=new Set(r.done?[...Array(N).keys()]:r.order.slice(0,r.shown));
+  const newest=r.order[r.shown-1];
+  [...t.children].forEach((el,j)=>{const was=el.classList.contains("off"),now=open.has(j);el.classList.toggle("off",now);if(animate&&now&&!was&&j===newest){el.classList.remove("fresh");void el.offsetWidth;el.classList.add("fresh");}});
+}
+function drawWorth(){
+  const r=R(),el=$("worth");if(!el)return;
+  el.innerHTML=r.done?"":`Worth <b>${worth(st.i,r.shown||1)}</b> of ${VAL[st.i]}`;
+  const nt=$("ntiles");if(nt)nt.textContent=`${r.shown||0} of 16 tiles showing`;
+}
+function drawClock(){
+  const r=R(),c=$("clk"),t=$("ctxt");if(!c)return;
+  if(!r.started){c.style.width="0";t.textContent="Clock not started";return;}
+  if(r.shown>=N){c.style.width="100%";t.textContent="All tiles showing";return;}
+  c.style.width=Math.min(100,r.ms/STEP*100)+"%";
+  t.textContent=`Next tile in ${Math.max(1,Math.ceil((STEP-r.ms)/1000))}s`;
+}
+function drawTries(){
+  const r=R(),el=$("tries");if(!el)return;
+  el.innerHTML=r.misses.map(m=>`<s>${esc(m)}</s>`).join("")+(r.misses.length?`<span class="foot" style="margin:0">Each miss lifts a tile · ${MAX_MISS-r.misses.length} ${MAX_MISS-r.misses.length===1?"guess":"guesses"} left</span>`:"");
+}
+function renderBar(){
+  const r=R(),b=$("bar");
+  const sc=`<div class="score">${total()} <span>/ 1000</span></div>`;
+  b.hidden=st.view==="end";if(b.hidden){b.innerHTML="";return;}
+  if(r.done){b.innerHTML=sc+`<button class="btn" id="next">${st.i<4?"Next landmark →":"See your score"}</button>`;$("next").onclick=next;$("next").focus({preventScroll:true});return;}
+  b.innerHTML=sc+`<button class="btn ghost" id="give" ${r.started?"":"disabled"}>Show me</button>`;
+  $("give").onclick=giveUp;
+}
+function emo(k){const r=st.rounds[k];if(!r.ok)return"⬛";return r.shown<=3?"🟩":r.shown<=7?"🟨":r.shown<=11?"🟧":"🟥";}
+function verdict(t){return t>=850?"Eagle eyes! You hardly needed a gander.":t>=650?"Go hiontach! Well travelled.":t>=450?"Maith thú! Not bad at all.":t>=250?"Getting there. Have another gander tomorrow.":"Beidh lá eile ag an bPaorach: there'll be another day.";}
+const GAME_URL="https://craic-the-map.onrender.com/gander/";
+function shareText(){return `👀 Have a Gander #${dayNo}\n${st.rounds.map((_,k)=>emo(k)).join("")} ${total()}/1000\n${st.rounds.map(r=>r.ok?r.shown:"✗").join(" · ")} tiles\nCan you beat me? ${GAME_URL}`;}
+const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
+function renderEnd(){
+  stop();
+  const t=total(),daily=st.mode==="daily";
+  const list=`<ul class="learn">${st.rounds.map((r,k)=>{const w=lm(k);return `<li><img class="th" src="${esc(PHOTO(w.id))}" alt=""><div><div class="w">${esc(w.name)}</div><div class="m">${esc(w.place)} · ${r.ok?`${r.shown} tile${r.shown>1?"s":""}`:"missed"}</div></div><span class="r">${emo(k)} ${r.pts}</span><span class="c">${credit(w)}</span></li>`;}).join("")}</ul>`;
+  const s=store.stats;
+  let h=`<section class="card final drop"><h2>${daily?`Today's five, #${dayNo}`:"Practice round"}</h2><div class="result" style="margin-top:0"><div class="pts">${t} <small>/ 1000</small></div><p class="verdict">${verdict(t)}</p></div>${list}`;
+  if(daily){
+    h+=`<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share?`<button class="btn alt" id="nshare">Share…</button>`:""}<button class="btn alt" id="copy">Copy</button></div>
+    ${s?`<p class="foot">Played ${s.played} · best ${s.best} · streak ${s.streak} day${s.streak===1?"":"s"}</p>`:""}
+    <div class="end" style="margin-top:10px"><button class="chip" id="toPractice">Five more landmarks</button><a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/spot/">⚽ Spot the Ball</a><a class="chip" href="/focal/">🗣️ Cúpla Focal</a></div>
+    <p class="foot">New landmarks at midnight. There are ${LANDMARKS.length} so far, ${BY[0].length} at each level.</p>`;
+  }else{
+    h+=`<div class="end" style="margin-top:12px"><button class="btn" id="toPractice">Five more landmarks</button><button class="chip" id="toToday">Back to today</button></div>`;
+  }
+  h+=`</section>`;
+  $("main").innerHTML=h;$("bar").innerHTML="";$("bar").hidden=true;
+  const c=$("copy");if(c)c.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(shareText()).then(()=>{c.textContent="Copied ✓";}).catch(()=>{});};
+  const n=$("nshare");if(n)n.onclick=()=>navigator.share({text:shareText()}).catch(()=>{});
+  const p=$("toPractice");if(p)p.onclick=startPractice;
+  const td=$("toToday");if(td)td.onclick=startDaily;
+}
+
+/* ---------- how to play ---------- */
+function howHTML(){return `<div class="how"><h2>How to play</h2><ol>
+<li>A photo of a famous landmark is hidden under 16 tiles. Press <b>Start the clock</b> and the first tile lifts.</li>
+<li>Another random tile lifts every 5 seconds. Type the landmark's name and pick it from the list.</li>
+<li>Name it with one tile showing for full points. Each extra tile knocks off a sixteenth.</li>
+<li>A wrong guess lifts another tile straight away. Three wrong guesses and the answer is shown.</li>
+<li>Five landmarks a day, from famous to tricky, worth 100, 150, 200, 250 and 300 points: 1000 in all.</li></ol>
+<p>Marking is lenient: capitals, accents, "the" and small typos don't matter, and other names count (Elizabeth Tower for Big Ben, Colosseo for the Colosseum).</p>
+<p class="foot">The clock pauses if you leave the page. Photos come from Wikimedia Commons; each photographer is credited after the round.</p></div>`;}
+function openSheet(html){$("sheetBody").innerHTML=html;$("sheet").hidden=false;$("sheetX").focus();}
+function closeSheet(){$("sheet").hidden=true;}
+$("sheetX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet();};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
+$("navHow").onclick=()=>openSheet(howHTML());
+$("navToday").onclick=startDaily;
+$("navPractice").onclick=startPractice;
+
+if(!store.seenHow){store.seenHow=1;save();setTimeout(()=>openSheet(howHTML()),300);}
+startDaily();
+window.__gd={isRight,suggest,dailyIds,get st(){return st;},LANDMARKS,dayNo,lift,STEP};
+}
+</script>
+</body>
+</html>

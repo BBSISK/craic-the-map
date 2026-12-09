@@ -48,3 +48,10 @@ Satellite tiles are Sentinel-2 cloudless 2020 by EOX IT Services GmbH (contains 
 - `tools/check-schedule.js` schedule and place checks (`npm test`)
 - `public/counties.json` 32-county boundaries, built by `tools/geo.py`
 - `api/server.js` static files plus a small league API (`/api/league`, `/api/player`, `/api/score`)
+
+## Have a Gander (/gander/)
+
+A daily landmark game. A photo of a famous world landmark sits under a 4×4 grid of tiles and one random tile lifts every 5 seconds. Name it early for more points (full value with one tile showing, a sixteenth less per extra tile; a wrong guess lifts a tile; three misses ends the round). Five a day, one per level, worth 100 to 300 points.
+
+- Landmarks, alternate names, facts and photo credits: `public/gander/landmarks.js` (30 landmarks, 6 per level, so the daily set repeats every 6 days for now).
+- Photos are Wikimedia Commons images resized to 1280 px, saved as `public/gander/photos/g01.jpg` … `g30.jpg` so file names don't give the answer away. Download them with `sh tools/gander-photos.sh` from the repo root. Each photographer and licence is shown after the round and on the final screen.

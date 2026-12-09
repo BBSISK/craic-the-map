@@ -388,7 +388,9 @@ function panelHTML() {
   const w = st.w[st.round];
   return `<div class="drop"><div class="row"><div class="pts">${g.pts} <small>points${w > 1 ? ` (${g.s} × ${w})` : ""}</small></div>${scoreLine()}</div><p><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${esc(p.en)} is in Co. ${esc(cName(p.county))}.${g.bonus ? ` You got the ${g.bonus} bonus.` : ""}</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">${lastLabel}</button></div></div>`;
 }
+// The after-game pop-up takes turns: Cúpla Focal on odd-numbered days, Spot the Ball on even ones.
 function spotHTML() {
+  if (dayNo % 2) return `<div class="spotpop"><div class="spotball">🗣️</div><h2>Fancy another one?</h2><p>Try <b>Cúpla Focal</b>, our new daily word game. Five Irish words, easy to hard. Guess what each one means in English, with clues if you need them.</p><div class="end"><a class="btn" href="/focal/">Play Cúpla Focal</a><button class="btn alt" id="spotLater">Not now</button></div><p class="foot">It's on the same site, and your Craic the Map score is saved.</p></div>`;
   return `<div class="spotpop"><div class="spotball">⚽</div><h2>Fancy another one?</h2><p>Try <b>Spot the Ball</b>, our new daily game. The ball has been taken out of five real match photos. Tap where you think it was. Closest wins.</p><div class="end"><a class="btn" href="/spot/">Play Spot the Ball</a><button class="btn alt" id="spotLater">Not now</button></div><p class="foot">It's on the same site, and your Craic the Map score is saved.</p></div>`;
 }
 function finalHTML() {

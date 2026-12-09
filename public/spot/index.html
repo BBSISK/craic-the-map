@@ -118,7 +118,7 @@ header{grid-column:1/-1}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const DAILY_W=[1,1,2,3,3],KS=70;
+const DAILY_W=[1,1,2,3,3],KS=150,TOL=20; /* TOL: full marks this far past the ball's edge (1000-wide frame) */
 const pad=n=>String(n).padStart(2,"0");
 function dayKey(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
 const TODAY=dayKey();
@@ -339,7 +339,7 @@ window.__stb={get st(){return st},total:()=>total()}; /* test hook */
 const maxPts=()=>st.w.reduce((a,b)=>a+b,0)*100;
 const total=()=>st.guesses.reduce((a,g)=>a+(g?g.pts:0),0);
 const done=()=>st.round>=5;
-function scoreOf(d,br){const e=Math.max(0,d-br);return e===0?100:Math.round(100*Math.exp(-e/KS));}
+function scoreOf(d,br){const e=Math.max(0,d-br);return e<=TOL?100:Math.round(100*Math.exp(-(e-TOL)/KS));}
 const emo=s=>s>=95?"⚽":s>=80?"🟢":s>=55?"🟡":s>=30?"🟠":"🔴";
 function verdict(t){return t>=900?"Eyes like a hawk. Top bins.":t>=750?"Class. You read that like a centre-half.":t>=500?"Decent. A couple of wild ones.":t>=250?"Ah ref, where was it?":"Were you watching the right match?";}
 const GAME_URL="https://craic-the-map.onrender.com/spot/";
@@ -373,9 +373,9 @@ function clueHTML(){const i=st.round,sc=st.scenes[i];const lv=sc.lvl;
   return `<div class="clue"><div class="num">${i+1}<small>of 5</small></div><div class="name">Where was the ball?</div><div class="sub"><span class="stars">${"★".repeat(lv)}${"☆".repeat(5-lv)}</span> ${LVL[lv]}${st.w[i]>1?` · counts ×${st.w[i]}`:""}</div></div>`;}
 function resultHTML(){const g=st.guesses[st.round];const bw=(g.d/(2*st.scenes[st.round].br));
   const msg=g.s>=95?"Right on it. Back of the net.":g.s>=80?"So close you could touch it.":g.s>=55?"In the right area.":g.s>=30?"Looking at the wrong player?":"Nowhere near. Where were you looking?";
-  return `<div class="result drop"><div class="pts">+${g.pts} <small>${st.w[st.round]>1?`(${g.s} ×${st.w[st.round]})`:"points"}</small></div><p><b>${g.s>=95?"Inside the ball":bw.toFixed(1)+" ball-widths away"}.</b> ${msg}</p>${st.scenes[st.round].real?`<p class="fact">${esc(st.scenes[st.round].cap)}</p><p class="foot">${credit(st.scenes[st.round])} <a href="${esc(st.scenes[st.round].src)}" target="_blank" rel="noopener">Source</a></p>`:`<label class="toggle"><input type="checkbox" id="clues" ${showClues?"checked":""}> Show where everyone was looking</label>`}</div>`;}
+  return `<div class="result drop"><div class="pts">+${g.pts} <small>${st.w[st.round]>1?`(${g.s} ×${st.w[st.round]})`:"points"}</small></div><p><b>${g.d<=st.scenes[st.round].br?"Inside the ball":bw.toFixed(1)+" ball-widths away"}.</b> ${msg}</p>${st.scenes[st.round].real?`<p class="fact">${esc(st.scenes[st.round].cap)}</p><p class="foot">${credit(st.scenes[st.round])} <a href="${esc(st.scenes[st.round].src)}" target="_blank" rel="noopener">Source</a></p>`:`<label class="toggle"><input type="checkbox" id="clues" ${showClues?"checked":""}> Show where everyone was looking</label>`}</div>`;}
 function finalHTML(){const t=total(),daily=st.mode==="daily";
-  const list=`<ul class="learn">${st.guesses.map((g,i)=>`<li><span class="i">${i+1}</span><span>${emo(g.s)} ${LVL[st.scenes[i].lvl]} · ${g.s>=95?"inside the ball":(g.d/(2*st.scenes[i].br)).toFixed(1)+" ball-widths"}</span><span class="r">${g.pts}</span></li>`).join("")}</ul>`;
+  const list=`<ul class="learn">${st.guesses.map((g,i)=>`<li><span class="i">${i+1}</span><span>${emo(g.s)} ${LVL[st.scenes[i].lvl]} · ${g.d<=st.scenes[i].br?"inside the ball":(g.d/(2*st.scenes[i].br)).toFixed(1)+" ball-widths"}</span><span class="r">${g.pts}</span></li>`).join("")}</ul>`;
   return `<div class="result final drop"><div class="pts">${t} <small>/ ${maxPts()}</small></div><p>${daily?verdict(t):"Practice round"}</p></div>${list}`+(daily?`<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="https://api.whatsapp.com/send?text=${encodeURIComponent(shareText())}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn alt" id="copy">Copy result</button></div><div class="end" style="margin-top:8px"><button class="chip" id="replay">Play today's again</button><button class="chip" id="toPractice">Five more real photos (old and colour)</button><button class="chip" id="toDrawn">Drawn goalmouths</button><a class="chip" href="/" style="text-decoration:none">Back to Craic the Map</a></div><p class="foot">There are 25 photos so far, so the daily five repeat every five days. Next game at midnight. Tap a round above the photo to look back at it.</p>`:`<div class="end" style="margin-top:10px">${st.kind==="drawn"?`<button class="btn" id="again">Five more drawn</button>`:`<button class="btn" id="toDrawn">Try drawn goalmouths</button>`}<button class="chip" id="toToday">Back to today</button></div>`);}
 function render(){
   const fin=done();
@@ -383,7 +383,7 @@ function render(){
   $("navToday").setAttribute("aria-pressed",st.mode==="daily");$("navPractice").setAttribute("aria-pressed",st.mode==="practice");
   const action=fin?"":st.revealed?`<button class="btn" id="go">${st.round<4?"Next photo":"See my score"}</button>`:`<button class="btn" id="go" ${st.pending?"":"disabled"}>Lock it in</button>`;
   const sc=`<div class="score">${total()} <span>/ ${maxPts()} · ${st.mode==="daily"?"Day "+dayNo:"Practice"}</span></div>`;
-  const body=fin?finalHTML():clueHTML()+(st.revealed?resultHTML():`<p class="fact">${st.scenes[st.round].real?(st.scenes[st.round].cr?"A real match photo with the ball taken out.":"A real match photo from the 1960s to 80s with the ball taken out."):"A drawn goalmouth with the ball taken out."} Watch the keeper's hands, the players' eyes and where their feet are pointing. Inside the ball scores 100.</p>`);
+  const body=fin?finalHTML():clueHTML()+(st.revealed?resultHTML():`<p class="fact">${st.scenes[st.round].real?(st.scenes[st.round].cr?"A real match photo with the ball taken out.":"A real match photo from the 1960s to 80s with the ball taken out."):"A drawn goalmouth with the ball taken out."} Watch the keeper's hands, the players' eyes and where their feet are pointing. Inside the ball or just off it scores 100, and near misses still score well.</p>`);
   $("side").innerHTML=`<div class="card">${body}</div>`+(fin?"":`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">${sc}${action}</div>`)+`<p class="foot">${st.mode==="daily"?"Today's five are real colour photos from Wikimedia Commons, used under their free licences, with the ball removed by a script. Every real photo has the ball in open space, so nothing had to be rebuilt behind it. Photos 3 to 5 count double and triple.":(st.kind==="drawn"?"Drawn goalmouths are made by code, so there's a new set every time.":"Five real photos picked at random: old Dutch league shots from the National Archive, plus some colour ones.")}</p>`;
   $("top").innerHTML=`<div class="card">${body}</div>`;$("top").classList.toggle("play",!fin&&!st.revealed);requestAnimationFrame(()=>fit(false));
   $("bar").innerHTML=fin?"":sc+action;

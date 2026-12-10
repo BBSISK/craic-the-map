@@ -26,16 +26,19 @@ function makeSchedule(placesRaw, bonusRaw) {
   const bonus = bonusRaw.map(([en, , , , , , , from]) => ({ en, cat: "bonus", from: from || 1 }));
   const pools = LEVELS.map(l => places.filter(p => p.lvl === l)).concat([bonus]);
   const byName = new Map(places.concat(bonus).map(p => [p.en, p]));
-  /* The no-repeat window is set by the smallest pool, less some slack so there is always a choice. */
-  const window = Math.min(...pools.map(p => p.length)) - SLACK;
+  /* The no-repeat window is set by the smallest pool, less some slack so there is always a choice.
+     It is worked out per day from the places live on that day, so adding places with a later start
+     day never changes the games before it. */
+  const windowAt = d => Math.min(...pools.map(p => p.filter(x => x.from <= d).length)) - SLACK;
+  const window = windowAt(Infinity);
   const last = new Map(); // place name -> last day it was used
   const days = [null];
 
   function deal(d) {
     if (PLAYED[d]) return PLAYED[d].map(n => byName.get(n));
-    const r = rng(mix(d)), used = new Set(), out = [];
+    const r = rng(mix(d)), used = new Set(), out = [], win = windowAt(d);
     for (const pool of pools) {
-      const ok = pool.filter(p => p.from <= d && !(last.get(p.en) > d - window - 1));
+      const ok = pool.filter(p => p.from <= d && !(last.get(p.en) > d - win - 1));
       /* least recently used first (never used counts as oldest), then a daily shuffle */
       const ranked = ok.map(p => [last.has(p.en) ? last.get(p.en) : -1, r(), p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
       const choice = ranked.slice(0, SLACK + 1);
@@ -54,7 +57,7 @@ function makeSchedule(placesRaw, bonusRaw) {
     }
     return days[Math.max(1, d)];
   }
-  return { day, window };
+  return { day, window, windowAt };
 }
 
 const api = { makeSchedule, PLAYED };

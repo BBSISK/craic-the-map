@@ -20,7 +20,9 @@ Set `DATABASE_URL` to a Postgres connection string to keep league data. Tables a
 
 ## Daily places
 
-Each daily game is five places (one per level, 1 easy to 5 hard) plus one bonus place. There are 20 places per level and 30 bonus places, and `public/schedule.js` deals them so no place comes back within 16 days (shortest gap is 17 days). Games 1 to 3 are kept exactly as they were played.
+Each daily game is five places (one per level, 1 easy to 5 hard) plus one bonus place. There are 40 places per level and 50 bonus places (cities, towns, historic sites and monuments, landscapes, lakes, GAA grounds, lighthouses and motorway service areas), and `public/schedule.js` deals them least-recently-used so no place comes back within 36 days. The window is worked out per day from the places live that day, so games before an addition don't change. Games 1 to 3 are kept exactly as they were played.
+
+The 120 places added in December 2026 start on game #14 (14 Dec 2026). Their coordinates were checked against Wikipedia and OpenStreetMap; the Irish names and meanings still want a check against logainm.ie.
 
 Run `npm test` after editing places. It checks every place sits in its stated county, that no place repeats within the window over the next two years, and prints the next 7 days. To add places later without changing games already played, give each new place a start day (the game number from which it may appear) as an extra last field.
 

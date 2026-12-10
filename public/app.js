@@ -8,8 +8,8 @@ const fmt = n => Math.round(n).toLocaleString("en-IE");
 /* ---------- data ---------- */
 const PLACES = window.PLACES_RAW.map(([en, cat, lvl, lat, lon, county, ga, fact, ety]) => ({ en, cat, lvl, lat, lon, county, ga, fact, ety }));
 const BONUS = window.BONUS_RAW.map(([en, lat, lon, county, ga, fact, ety]) => ({ en, cat: "bonus", lvl: 6, lat, lon, county, ga, fact, ety }));
-const CAT = { city: "City", town: "Town", lake: "Lake", history: "Historic site", nature: "Landscape", sport: "GAA ground", bonus: "Bonus round" };
-const CATS_PL = { all: "Everything", city: "Cities", town: "Towns", lake: "Lakes", history: "Historic sites", nature: "Landscapes", sport: "GAA grounds" };
+const CAT = { city: "City", town: "Town", lake: "Lake", history: "Historic site", nature: "Landscape", sport: "GAA ground", lighthouse: "Lighthouse", services: "Motorway services", bonus: "Bonus round" };
+const CATS_PL = { all: "Everything", city: "Cities", town: "Towns", lake: "Lakes", history: "Historic sites", nature: "Landscapes", sport: "GAA grounds", lighthouse: "Lighthouses", services: "Motorway services" };
 const PROV = { Leinster: ["Carlow", "Dublin", "Kildare", "Kilkenny", "Laois", "Longford", "Louth", "Meath", "Offaly", "Westmeath", "Wexford", "Wicklow"], Munster: ["Clare", "Cork", "Kerry", "Limerick", "Tipperary", "Waterford"], Connacht: ["Galway", "Leitrim", "Mayo", "Roscommon", "Sligo"], Ulster: ["Antrim", "Armagh", "Cavan", "Donegal", "Down", "Fermanagh", "Londonderry", "Monaghan", "Tyrone"] };
 const ALL_COUNTIES = Object.values(PROV).flat();
 const cName = c => c === "Londonderry" ? "Derry" : c;

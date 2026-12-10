@@ -298,7 +298,7 @@ function practiceHTML() {
   return `<h2>Practice</h2><p class="fact">Five random places from one category, easiest first. Practice doesn't count for your streak or the county league.</p><div class="cats">${Object.keys(CATS_PL).map(c => `<button class="chip" data-cat="${c}">${CATS_PL[c]} <span class="n">${catCount(c)}</span></button>`).join("")}</div>`;
 }
 function menuHTML() {
-  return `<h2>More</h2><div class="menu">${st && st.mode !== "daily" ? `<button class="btn alt" data-today>Back to today's game</button>` : ""}<button class="btn ghost" data-open="practice">Practice by category</button><button class="btn ghost" data-open="yest">Yesterday's answers</button><button class="btn ghost" data-open="how">How to play</button><a class="btn ghost" href="/spot/">⚽ Spot the Ball (new game)</a><a class="btn ghost" href="/focal/">🗣️ Cúpla Focal (new word game)</a><a class="btn ghost" href="/gander/">👀 Have a Gander (new landmark game)</a></div><p class="foot">Satellite imagery: Sentinel-2 cloudless by EOX (contains modified Copernicus Sentinel data). Irish names from the Placenames Database of Ireland, logainm.ie.</p>`;
+  return `<h2>More</h2><div class="menu">${st && st.mode !== "daily" ? `<button class="btn alt" data-today>Back to today's game</button>` : ""}<button class="btn ghost" data-open="practice">Practice by category</button><button class="btn ghost" data-open="yest">Yesterday's answers</button><button class="btn ghost" data-open="how">How to play</button><a class="btn ghost" href="/spot/">⚽ Spot the Ball (new game)</a><a class="btn ghost" href="/focal/">🗣️ Cúpla Focal (new word game)</a><a class="btn ghost" href="/gander/">👀 Have a Gander (new landmark game)</a><a class="btn ghost" href="/meas/">📏 Meas (new numbers game)</a></div><p class="foot">Satellite imagery: Sentinel-2 cloudless by EOX (contains modified Copernicus Sentinel data). Irish names from the Placenames Database of Ireland, logainm.ie.</p>`;
 }
 function howHTML() {
   return `<h2>How to play</h2><p>Each day there are five Irish places, from easy (cities) to hard (old forts and lakes). Find each one on the satellite map, tap to drop your pin, then press <b>Sin é</b> (that's it).</p><h3>Scoring</h3><p>Closer is better: within 5 km scores 100, 10 km about 95, 50 km about 64. Landing in the right county is worth at least 30. Rounds 3 to 5 count double and triple, for 1,000 in total.</p><h3>Bonus round</h3><p>After round 5 you can take on one very hard place. Your whole score is on the line and gets multiplied by how close you get: up to ×1.5 for a bullseye, ×1.0 at about 75 km, and down to ×0.5 if you're way off. It's optional, so only gamble if you're feeling lucky.</p><h3>County league</h3><p>Pick the county you play for. A daily game counts for your county when you score over 550 in the five main rounds. Your county's score is the average of its counted games, so a small county can beat Dublin.</p>`;
@@ -388,12 +388,21 @@ function panelHTML() {
   const w = st.w[st.round];
   return `<div class="drop"><div class="row"><div class="pts">${g.pts} <small>points${w > 1 ? ` (${g.s} × ${w})` : ""}</small></div>${scoreLine()}</div><p><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${esc(p.en)} is in Co. ${esc(cName(p.county))}.${g.bonus ? ` You got the ${g.bonus} bonus.` : ""}</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">${lastLabel}</button></div></div>`;
 }
-// The after-game pop-up takes turns: Cúpla Focal on odd-numbered days, Spot the Ball on even ones.
+// The after-game pop-up takes turns between the sister games, one a day.
+// Up to 10 Dec 2026 (dayNo 10) it rotated three games; from 11 Dec Meas joins and it rotates four.
+function sideGame() {
+  if (dayNo < 11) return ["focal", "gander", "spot"][dayNo % 3];
+  return ["meas", "focal", "gander", "spot"][(dayNo - 11) % 4];
+}
+const SIDE = {
+  meas: ["📏", "Meas", "our new daily numbers game. Five Irish numbers, from a county's population to how much rain falls on Ireland in a year. Get closest without looking it up."],
+  focal: ["🗣️", "Cúpla Focal", "our new daily word game. Five Irish words, easy to hard. Guess what each one means in English, with clues if you need them."],
+  gander: ["👀", "Have a Gander", "our new daily game. A famous landmark hides under 16 tiles and one lifts every 5 seconds. Name it early for more points."],
+  spot: ["⚽", "Spot the Ball", "our new daily game. The ball has been taken out of five real match photos. Tap where you think it was. Closest wins."]
+};
 function spotHTML() {
-  /* rotate the three sister games by day: 0 = Cúpla Focal, 1 = Have a Gander, 2 = Spot the Ball */
-  if (dayNo % 3 === 1) return `<div class="spotpop"><div class="spotball">👀</div><h2>Fancy another one?</h2><p>Try <b>Have a Gander</b>, our new daily game. A famous landmark hides under 16 tiles and one lifts every 5 seconds. Name it early for more points.</p><div class="end"><a class="btn" href="/gander/">Play Have a Gander</a><button class="btn alt" id="spotLater">Not now</button></div><p class="foot">It's on the same site, and your Craic the Map score is saved.</p></div>`;
-  if (dayNo % 3 === 0) return `<div class="spotpop"><div class="spotball">🗣️</div><h2>Fancy another one?</h2><p>Try <b>Cúpla Focal</b>, our new daily word game. Five Irish words, easy to hard. Guess what each one means in English, with clues if you need them.</p><div class="end"><a class="btn" href="/focal/">Play Cúpla Focal</a><button class="btn alt" id="spotLater">Not now</button></div><p class="foot">It's on the same site, and your Craic the Map score is saved.</p></div>`;
-  return `<div class="spotpop"><div class="spotball">⚽</div><h2>Fancy another one?</h2><p>Try <b>Spot the Ball</b>, our new daily game. The ball has been taken out of five real match photos. Tap where you think it was. Closest wins.</p><div class="end"><a class="btn" href="/spot/">Play Spot the Ball</a><button class="btn alt" id="spotLater">Not now</button></div><p class="foot">It's on the same site, and your Craic the Map score is saved.</p></div>`;
+  const g = sideGame(), [icon, name, blurb] = SIDE[g];
+  return `<div class="spotpop"><div class="spotball">${icon}</div><h2>Fancy another one?</h2><p>Try <b>${name}</b>, ${blurb}</p><div class="end"><a class="btn" href="/${g}/">Play ${name}</a><button class="btn alt" id="spotLater">Not now</button></div><p class="foot">It's on the same site, and your Craic the Map score is saved.</p></div>`;
 }
 function finalHTML() {
   const daily = st.mode === "daily", s = streaks(), b = st.guesses[5], base = baseScore();
@@ -403,7 +412,7 @@ function finalHTML() {
     h += store.county
       ? `<div class="status${counts ? "" : " no"}">${counts ? `✓ Counts for Co. ${esc(cName(store.county))} in the league.` : `You needed over 550 in the five main rounds for this to count for Co. ${esc(cName(store.county))}. Next time!`}</div>`
       : `<div class="status${counts ? "" : " no"}">${counts ? "Over 550, so this can count for your county." : "Score over 550 in the main rounds to count for a county."} <a href="#" id="toLeague2" style="color:inherit;font-weight:800">Pick your county</a></div>`;
-    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button><a class="chip spot" href="/spot/">⚽ Spot the Ball</a><a class="chip spot" href="/focal/">🗣️ Cúpla Focal</a><a class="chip spot" href="/gander/">👀 Have a Gander</a></div><p class="foot">Next game at midnight.</p>`;
+    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button><a class="chip spot" href="/spot/">⚽ Spot the Ball</a><a class="chip spot" href="/focal/">🗣️ Cúpla Focal</a><a class="chip spot" href="/gander/">👀 Have a Gander</a><a class="chip spot" href="/meas/">📏 Meas</a></div><p class="foot">Next game at midnight.</p>`;
   } else {
     h += `<div class="end" style="margin-top:10px"><button class="btn" id="again">Another round</button><button class="btn ghost" id="toToday">Today's game</button></div>`;
   }

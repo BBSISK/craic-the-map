@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meas</title>
+<meta name="claude:search" content="Meas is a daily estimation game with Irish questions: five numbers a day, from a county's population to Fermi problems like how much rain falls on Ireland in a year. You set your guess on a log-scale ruler, can break Fermi questions into smaller guesses, and can bet on a range in the last round. A sister to Craic the Map and Cúpla Focal, in the same green and Atlantic look.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE a daily game, sister to Craic the Map, Cúpla Focal and Have a Gander: bright but tidy
+   IDEA a surveyor's ruler marked in powers of ten: you slide a pin along it, then the true mark drops in
+   PICTURE the ruler itself, big, with your pin and (after) the answer pin
+   COLOUR Craic's Atlantic #0e4a52 and grass green, flame orange #ff6a2b for your guess and actions
+   TYPE Uncial Antiqua for the name, Figtree for everything else
+   LAYOUT one centred column: question card, big readout, ruler, controls, action bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7ef,#0b1a1c);--ink:light-dark(#10231f,#e8f1ea);--soft:light-dark(#4d6359,#a9bdb3);--panel:light-dark(#ffffff,#132a2c);--line:light-dark(#d5e0d2,#25423f);--sea:#0e4a52;--hi:#ff6a2b;--good:#2f9e55;--bad:#c8402f;--gold:#e0a400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:640px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding-block:12px 10px;flex-wrap:wrap}
+h1{font:400 clamp(26px,4vw,36px)/1.05 "Uncial Antiqua",Georgia,serif;margin:0}
+h1 b{color:var(--good);font-weight:400}
+h1 small{display:block;font:600 13px Figtree,sans-serif;color:var(--soft);margin-top:2px}
+h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+.meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Figtree,sans-serif;cursor:pointer;min-height:36px;text-decoration:none;display:inline-flex;align-items:center}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rounds{display:flex;gap:5px;margin-right:4px}
+.rounds i{width:24px;height:8px;border-radius:4px;background:var(--line)}
+.rounds i.done{background:var(--good)}.rounds i.miss{background:var(--bad)}.rounds i.now{background:var(--hi)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.qcard{padding:20px 16px 16px;position:relative;overflow:hidden}
+.qcard:before{content:"";position:absolute;inset:0 0 auto;height:6px;background:linear-gradient(90deg,var(--good) 0 33%,#f4f4ee 33% 66%,var(--hi) 66%);opacity:.9}
+.lvl{display:flex;justify-content:space-between;gap:10px;align-items:center;color:var(--soft);font:600 14px Figtree,sans-serif;flex-wrap:wrap}
+.stars{color:var(--hi);letter-spacing:1px}
+.tag{background:var(--sea);color:#fff;border-radius:999px;padding:2px 10px;font:800 12px Figtree,sans-serif}
+.q{font:800 clamp(22px,5vw,30px)/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:10px 0 6px;text-wrap:balance}
+.worth{font:600 14px Figtree,sans-serif;color:var(--soft)}.worth b{color:var(--ink);font-size:18px}
+.readout{text-align:center;margin:16px 0 4px}
+.readout .n{font:800 clamp(34px,9vw,52px)/1 Figtree,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--hi)}
+.readout .u{font:600 16px Figtree,sans-serif;color:var(--soft);margin-left:6px}
+.readout .sub{font:600 13px Figtree,sans-serif;color:var(--soft);margin-top:4px}
+/* the ruler */
+.ruler{position:relative;margin:10px 4px 0;padding:0 0 30px}
+.ruler input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;position:relative;z-index:2;cursor:pointer}
+.ruler input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--good),var(--sea))}
+.ruler input[type=range]::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--good),var(--sea))}
+.ruler input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:var(--hi);border:4px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);margin-top:-8px}
+.ruler input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--hi);border:4px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.ruler input[type=range]:focus-visible{outline:3px solid var(--hi);outline-offset:4px;border-radius:8px}
+.ticks{position:absolute;left:15px;right:15px;top:34px;height:28px;pointer-events:none}
+.ticks i{position:absolute;top:0;width:1px;height:6px;background:var(--soft);opacity:.5}
+.ticks i.maj{height:11px;opacity:1;width:2px}
+.ticks span{position:absolute;top:12px;transform:translateX(-50%);font:700 12px Figtree,sans-serif;color:var(--soft);white-space:nowrap}
+.pin{position:absolute;top:2px;transform:translateX(-50%);z-index:3;pointer-events:none;display:flex;flex-direction:column;align-items:center}
+.pin b{width:4px;height:40px;border-radius:2px}
+.pin.you b{background:var(--hi)}.pin.ans b{background:var(--good);height:46px;margin-top:-6px}
+.band{position:absolute;top:13px;height:18px;border-radius:9px;background:color-mix(in srgb,var(--gold) 55%,transparent);border:2px solid var(--gold);z-index:1;pointer-events:none}
+.fine{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:2px}
+.sq{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:800 20px Figtree,sans-serif;cursor:pointer}
+.type{font:600 16px Figtree,sans-serif;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:150px;min-height:44px;text-align:center}
+.type:focus{outline:none;border-color:var(--hi)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0 0}
+.seg button{flex:1;border:0;background:var(--panel);color:var(--ink);font:700 14px Figtree,sans-serif;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sea);color:#fff}
+.betnote{font:600 14px Figtree,sans-serif;color:var(--soft);text-align:center;margin:8px 0 0}
+.betnote b{color:var(--ink)}
+.rlab{display:flex;justify-content:space-between;font:700 13px Figtree,sans-serif;color:var(--soft);margin:12px 4px -4px}
+/* break it down */
+.fac{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.fac li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.fac .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.fac .lab{font-weight:700}.fac .lab em{font-style:normal;color:var(--sea);font-weight:800;margin-right:6px}
+.fac .val{font:800 18px Figtree,sans-serif;font-variant-numeric:tabular-nums;color:var(--hi);white-space:nowrap}
+.fac .val small{font-size:13px;color:var(--soft);font-weight:600}
+.fac input[type=range]{width:100%;accent-color:var(--hi);height:32px;margin:4px 0 0}
+.fac li.fixed{background:var(--bg)}.fac li.fixed .val{color:var(--soft)}
+.bar{position:sticky;bottom:0;background:var(--bg);z-index:4;display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:12px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;margin-top:6px}
+.btn{border:0;border-radius:12px;padding:12px 20px;font:800 16px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:48px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn:disabled{background:var(--line);color:var(--soft);cursor:default}
+.btn.alt{background:var(--sea)}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.wa{background:#25d366;color:#08331a}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.score{font:800 18px Figtree,sans-serif;white-space:nowrap}.score span{color:var(--soft);font-weight:600;font-size:14px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.result{margin-top:12px}
+.result .pts{font:800 40px/1 Figtree,sans-serif;letter-spacing:-.02em}
+.result .pts small{font-size:16px;color:var(--soft);font-weight:600}
+.verdict{font:800 18px Figtree,sans-serif;margin:8px 0 0}
+.verdict.ok{color:var(--good)}.verdict.no{color:var(--bad)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}
+.cmp div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.cmp .k{font:600 12px Figtree,sans-serif;color:var(--soft)}
+.cmp .v{font:800 20px Figtree,sans-serif;font-variant-numeric:tabular-nums}
+.cmp .you .v{color:var(--hi)}.cmp .ans .v{color:var(--good)}
+.off{font:600 15px Figtree,sans-serif;margin:8px 0 0}
+.work{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:15px}
+.work th,.work td{padding:6px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.work th{font:600 12px Figtree,sans-serif;color:var(--soft)}
+.work td.num,.work th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.work tr.worst td{background:color-mix(in srgb,var(--hi) 14%,transparent)}
+.fact{margin:10px 0 0;padding:10px 12px;border-left:4px solid var(--good);background:var(--bg);border-radius:0 10px 10px 0;font-size:15px}
+.src{font-size:13px;color:var(--soft);margin:8px 0 0}.src a{color:inherit}
+.final .pts{font-size:56px}
+.share{white-space:pre-wrap;overflow-wrap:anywhere;font:600 15px/1.5 Figtree,sans-serif;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.end{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.foot{color:var(--soft);font-size:13px;margin:10px 0 0}
+.learn{list-style:none;margin:10px 0 0;padding:0}
+.learn li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 10px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+.learn .i{width:28px;height:28px;border-radius:8px;background:var(--sea);color:#fff;font:800 14px Figtree,sans-serif;display:grid;place-items:center}
+.learn .w{font-weight:700;font-size:15px}.learn .m{color:var(--soft);font-size:14px}
+.learn .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
+.sheet{position:fixed;inset:0;background:rgba(6,20,22,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.sheet-in{width:min(560px,100%);max-height:min(88vh,820px);overflow:auto;position:relative;padding:18px 18px 20px}
+.x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:800 16px Figtree,sans-serif;cursor:pointer}
+.how ol{padding-left:1.2em;margin:6px 0}.how li{margin:6px 0}.how p{margin:6px 0}
+@media(prefers-reduced-motion:no-preference){.drop{animation:drop .35s ease-out}@keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}.pin.ans{animation:pin .5s ease-out}@keyframes pin{from{transform:translate(-50%,-24px);opacity:0}to{transform:translateX(-50%);opacity:1}}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1><b>Meas</b><small>How many? Guess the Irish number · a <a href="/" style="color:inherit">Craic the Map</a> game</small></h1>
+    <div class="meta">
+      <div class="rounds" id="rounds" aria-label="Round progress"></div>
+      <button class="chip" id="navToday">Today</button>
+      <button class="chip" id="navPractice">Practice</button>
+      <button class="chip" id="navHow">How to play</button>
+    </div>
+  </header>
+  <main id="main"></main>
+  <div class="bar" id="bar"></div>
+  </div>
+<div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
+
+<script src="questions.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Scoring by ratio: within 10% is full marks; points fall to zero at 3x out (levels 1-3) or 10x out (Fermi, levels 4-5).
+   The Fermi "break it down" help costs a quarter. Range bet (level 5): inside the range pays the full value
+   x2 (range up to 2x wide), x1.5 (up to 5x) or x1.2 (up to 10x); outside pays nothing. */
+const VAL=[100,150,200,250,300],FULL=Math.log10(1.1),HELP=.25;
+const zeroAt=l=>Math.log10(l>=4?10:3);
+const BET=[[2,2],[5,1.5],[10,1.2]];
+const betMult=w=>{for(const [m,x] of BET)if(w<=m*1.0001)return x;return 0;};
+const pad=n=>String(n).padStart(2,"0");
+function dayKey(d=new Date()){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+const TODAY=dayKey();
+const dayNo=(()=>{const [y,m,d]=TODAY.split("-").map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,11))/864e5)+1;})();
+const LS="meas.v1";
+let store={};try{store=JSON.parse(localStorage.getItem(LS))||{};}catch(e){}
+function save(){try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}}
+const BYID=Object.fromEntries(QUESTIONS.map(q=>[q.id,q]));
+
+/* ---------- numbers ---------- */
+const sig=(n,s)=>Number(n.toPrecision(s));
+function fmt(n){
+  const a=Math.abs(n);
+  const big=[[1e12,"trillion"],[1e9,"billion"],[1e6,"million"]];
+  for(const [v,w] of big)if(a>=v)return sig(n/v,3).toLocaleString("en-IE")+" "+w;
+  if(a>=100)return Math.round(n).toLocaleString("en-IE");
+  return sig(n,4).toLocaleString("en-IE",{maximumFractionDigits:3});
+}
+function short(k){const w=["1","10","100","1k","10k","100k","1M","10M","100M","1B","10B","100B","1T","10T","100T","1Q"];return k>=0&&k<w.length?w[k]:k<0?String(10**k):"1e"+k;}
+function parseNum(s){
+  s=String(s).toLowerCase().replace(/,/g,"").replace(/\s+/g," ").trim();
+  const m=s.match(/^([0-9]*\.?[0-9]+(?:e[+-]?\d+)?)\s*(k|thousand|m|mn|million|b|bn|billion|t|tn|trillion)?$/);
+  if(!m)return NaN;
+  const mul={k:1e3,thousand:1e3,m:1e6,mn:1e6,million:1e6,b:1e9,bn:1e9,billion:1e9,t:1e12,tn:1e12,trillion:1e12}[m[2]]||1;
+  return parseFloat(m[1])*mul;
+}
+const snap=v=>sig(v,v<10?2:2);
+const toT=(v,lo,hi)=>Math.min(1000,Math.max(0,Math.round((Math.log10(v)-lo)/(hi-lo)*1000)));
+const fromT=(t,lo,hi)=>snap(10**(lo+t/1000*(hi-lo)));
+const pct=(v,lo,hi)=>Math.min(100,Math.max(0,(Math.log10(v)-lo)/(hi-lo)*100));
+function factorProduct(fs,vals){let p=1;fs.forEach((f,i)=>{const v=f.fixed?f.v:vals[i];p=f.op==="÷"?p/v:p*v;});return p;}
+
+/* ---------- daily set ---------- */
+function dailyIds(n){return DAYS[((n-1)%DAYS.length+DAYS.length)%DAYS.length];}
+function practiceIds(){const today=new Set(dailyIds(dayNo));return [1,2,3,4,5].map(l=>{const c=QUESTIONS.filter(q=>q.l===l&&!today.has(q.id));const all=c.length?c:QUESTIONS.filter(q=>q.l===l);return all[Math.floor(Math.random()*all.length)].id;});}
+
+/* ---------- state ---------- */
+let st=null;
+function midGuess(q){return snap(10**((q.lo+q.hi)/2));}
+function newRound(q){return{guess:midGuess(q),moved:false,help:false,fvals:q.factors?q.factors.map(f=>f.fixed?f.v:snap(10**((f.lo+f.hi)/2))):null,bet:false,blo:snap(10**(q.lo+(q.hi-q.lo)*.35)),bhi:snap(10**(q.lo+(q.hi-q.lo)*.5)),done:false,pts:0};}
+function newGame(mode){const ids=mode==="daily"?dailyIds(dayNo):practiceIds();return{mode,day:TODAY,ids,i:0,rounds:ids.map(id=>newRound(BYID[id]))};}
+function startDaily(){const d=store.daily;st=d&&d.day===TODAY&&d.v===1?d:Object.assign(newGame("daily"),{v:1});if(st.i>=5)st.view="end";store.daily=st;save();render();}
+function startPractice(){st=newGame("practice");render();}
+const Q=k=>BYID[st.ids[k]];
+const R=()=>st.rounds[st.i];
+const total=()=>st.rounds.reduce((s,r)=>s+r.pts,0);
+function persist(){if(st.mode==="daily"){store.daily=st;save();}}
+function worthNow(k){return Math.round(VAL[k]*(st.rounds[k].help?1-HELP:1));}
+function score(k){
+  const q=Q(k),r=st.rounds[k],base=worthNow(k);
+  if(r.bet){const inside=q.a>=r.blo&&q.a<=r.bhi;r.mult=inside?betMult(r.bhi/r.blo):0;return Math.round(base*r.mult);}
+  const e=Math.abs(Math.log10(r.guess/q.a)),z=zeroAt(q.l);
+  if(e<=FULL)return base;
+  return Math.round(base*Math.max(0,1-(e-FULL)/(z-FULL)));
+}
+function lockIn(){const r=R();if(r.done)return;r.pts=score(st.i);r.done=true;persist();render();window.scrollTo({top:0,behavior:"smooth"});}
+function next(){st.i++;if(st.i>=5){st.view="end";finish();}persist();render();window.scrollTo({top:0,behavior:"smooth"});}
+function finish(){
+  if(st.mode!=="daily")return;
+  const s=store.stats=store.stats||{played:0,best:0,streak:0};
+  if(s.lastDay===TODAY)return;
+  const yk=dayKey(new Date(Date.now()-864e5));
+  s.streak=s.lastDay===yk?s.streak+1:1;s.played++;s.best=Math.max(s.best,total());s.lastDay=TODAY;save();
+}
+
+/* ---------- ruler ---------- */
+function ticksHTML(lo,hi){
+  let h="";
+  for(let k=Math.floor(lo);k<=Math.ceil(hi);k++){
+    for(let m=1;m<10;m++){
+      const x=(k+Math.log10(m)-lo)/(hi-lo)*100;if(x<-.01||x>100.01)continue;
+      h+=`<i class="${m===1?"maj":""}" style="left:${x}%"></i>`;
+      if(m===1)h+=`<span style="left:${x}%">${short(k)}</span>`;
+    }
+  }
+  return `<div class="ticks" aria-hidden="true">${h}</div>`;
+}
+const pinHTML=(cls,v,lo,hi)=>`<div class="pin ${cls}" style="left:calc(15px + (100% - 30px) * ${pct(v,lo,hi)/100})"><b></b></div>`;
+
+/* ---------- rendering ---------- */
+function renderRounds(){
+  $("rounds").innerHTML=st.rounds.map((r,k)=>`<i class="${r.done?(r.pts>0?"done":"miss"):k===st.i?"now":""}" title="Round ${k+1}"></i>`).join("");
+  $("navToday").setAttribute("aria-pressed",st.mode==="daily");
+  $("navPractice").setAttribute("aria-pressed",st.mode==="practice");
+}
+const KIND=["Quick guess","Measure it","Irish life","Fermi","Big Fermi"];
+function render(){
+  renderRounds();
+  if(st.view==="end")return renderEnd();
+  const k=st.i,q=Q(k),r=R(),stars="★".repeat(k+1)+`<span style="opacity:.25">${"★".repeat(4-k)}</span>`;
+  let h=`<section class="card qcard drop">
+    <div class="lvl"><span>Round ${k+1} of 5 · <span class="stars" aria-label="Level ${k+1} of 5">${stars}</span></span><span class="tag">${KIND[k]}</span></div>
+    <p class="q">${esc(q.q)}</p>
+    ${r.done?"":`<div class="worth">Worth up to <b>${worthNow(k)}</b> of ${VAL[k]} points${k===4?" · or bet on a range for up to double":""}</div>`}
+  </section>`;
+  h+=r.done?resultHTML(k):playHTML(k);
+  $("main").innerHTML=h;
+  if(!r.done)bindPlay(k);
+  renderBar();
+}
+function playHTML(k){
+  const q=Q(k),r=R();
+  let h="";
+  if(k===4)h+=`<div class="seg" role="group" aria-label="Answer type"><button id="mOne" aria-pressed="${!r.bet}">One number</button><button id="mBet" aria-pressed="${r.bet}">🎲 Bet on a range</button></div>`;
+  if(r.bet){
+    const w=r.bhi/r.blo,m=betMult(w);
+    h+=`<div class="readout"><span class="n" id="ro">${fmt(r.blo)} – ${fmt(r.bhi)}</span><span class="u">${esc(q.unit)}</span><div class="sub" id="rsub">${w.toFixed(1)}× wide</div></div>
+    <p class="betnote" id="bn">${m?`If the answer is inside, you get <b>×${m}</b>.`:`<b>Too wide.</b> Keep the range within 10×.`} Outside pays nothing.</p>
+    <div class="rlab"><span>Low</span></div>
+    <div class="ruler" id="rulerLo"><input type="range" id="sLo" min="0" max="1000" value="${toT(r.blo,q.lo,q.hi)}" aria-label="Low end of your range">${ticksHTML(q.lo,q.hi)}</div>
+    <div class="rlab"><span>High</span></div>
+    <div class="ruler" id="rulerHi"><input type="range" id="sHi" min="0" max="1000" value="${toT(r.bhi,q.lo,q.hi)}" aria-label="High end of your range">${ticksHTML(q.lo,q.hi)}</div>`;
+    return h;
+  }
+  h+=`<div class="readout" aria-live="polite"><span class="n" id="ro">${fmt(r.guess)}</span><span class="u">${esc(q.unit)}</span><div class="sub">${r.moved?"Slide, nudge or type to adjust":"Slide the pin to your guess"}</div></div>
+  <div class="ruler"><input type="range" id="sl" min="0" max="1000" value="${toT(r.guess,q.lo,q.hi)}" aria-label="Your guess" ${r.help?"disabled":""}>${ticksHTML(q.lo,q.hi)}</div>
+  ${r.help?"":`<div class="fine"><button class="sq" id="dn" aria-label="A bit lower">−</button><input class="type" id="ty" inputmode="decimal" enterkeyhint="done" placeholder="or type it" aria-label="Type your guess, e.g. 35000 or 2.5 million"><button class="sq" id="up" aria-label="A bit higher">+</button></div>`}`;
+  if(r.help)h+=factorsHTML(k);
+  return h;
+}
+function factorsHTML(k){
+  const q=Q(k),r=R();
+  return `<ul class="fac drop">${q.factors.map((f,i)=>`<li class="${f.fixed?"fixed":""}"><div class="top"><span class="lab"><em>${i===0?"":f.op}</em>${esc(f.label)}</span><span class="val" id="fv${i}">${fmt(f.fixed?f.v:r.fvals[i])} <small>${esc(f.unit||"")}</small></span></div>${f.fixed?"":`<input type="range" id="fs${i}" min="0" max="1000" value="${toT(r.fvals[i],f.lo,f.hi)}" aria-label="${esc(f.label)}">`}</li>`).join("")}
+  <li class="fixed"><div class="top"><span class="lab"><em>=</em>Your answer</span><span class="val" style="color:var(--hi)" id="fprod">${fmt(r.guess)} <small>${esc(q.unit)}</small></span></div></li></ul>`;
+}
+function bindPlay(k){
+  const q=Q(k),r=R();
+  const m1=$("mOne"),m2=$("mBet");
+  if(m1){m1.onclick=()=>{r.bet=false;persist();render();};m2.onclick=()=>{r.bet=true;persist();render();};}
+  if(r.bet){
+    const upd=()=>{const w=r.bhi/r.blo,m=betMult(w);$("ro").textContent=`${fmt(r.blo)} – ${fmt(r.bhi)}`;$("rsub").textContent=`${w.toFixed(1)}× wide`;
+      $("bn").innerHTML=(m?`If the answer is inside, you get <b>×${m}</b>.`:`<b>Too wide.</b> Keep the range within 10×.`)+" Outside pays nothing.";const b=$("lock");if(b)b.disabled=!m;persist();};
+    $("sLo").oninput=e=>{r.blo=fromT(+e.target.value,q.lo,q.hi);if(r.blo>r.bhi){r.bhi=r.blo;$("sHi").value=e.target.value;}upd();};
+    $("sHi").oninput=e=>{r.bhi=fromT(+e.target.value,q.lo,q.hi);if(r.bhi<r.blo){r.blo=r.bhi;$("sLo").value=e.target.value;}upd();};
+    return;
+  }
+  const show=()=>{$("ro").textContent=fmt(r.guess);r.moved=true;persist();};
+  const sl=$("sl");
+  sl.oninput=()=>{r.guess=fromT(+sl.value,q.lo,q.hi);show();const t=$("ty");if(t)t.value="";};
+  if(r.help){
+    q.factors.forEach((f,i)=>{const s=$("fs"+i);if(!s)return;s.oninput=()=>{r.fvals[i]=fromT(+s.value,f.lo,f.hi);$("fv"+i).innerHTML=`${fmt(r.fvals[i])} <small>${esc(f.unit||"")}</small>`;
+      r.guess=factorProduct(q.factors,r.fvals);$("fprod").innerHTML=`${fmt(r.guess)} <small>${esc(q.unit)}</small>`;sl.value=toT(r.guess,q.lo,q.hi);show();};});
+    return;
+  }
+  const nudge=f=>{r.guess=sig(r.guess*f,3);sl.value=toT(r.guess,q.lo,q.hi);show();};
+  $("dn").onclick=()=>nudge(1/1.1);$("up").onclick=()=>nudge(1.1);
+  const ty=$("ty");
+  ty.oninput=()=>{const v=parseNum(ty.value);if(v>0&&isFinite(v)){r.guess=v;sl.value=toT(v,q.lo,q.hi);show();}};
+  ty.onkeydown=e=>{if(e.key==="Enter")ty.blur();};
+}
+function useHelp(){const r=R(),q=Q(st.i);if(r.done||!q.factors||r.help)return;r.help=true;r.bet=false;r.guess=factorProduct(q.factors,r.fvals);r.moved=true;persist();render();}
+function offText(g,a){const x=g/a;if(Math.abs(Math.log10(x))<=FULL)return "Spot on, within 10%.";return x>1?`You were <b>${x<10?x.toFixed(1):fmt(x)}×</b> too high.`:`You were <b>${1/x<10?(1/x).toFixed(1):fmt(1/x)}×</b> too low.`;}
+function resultHTML(k){
+  const q=Q(k),r=st.rounds[k],base=worthNow(k);
+  const f=r.pts/VAL[k];
+  let verdict=r.bet?(r.mult?`🎲 In range! ×${r.mult}`:"🎲 Outside your range."):f>=1?"Ar fheabhas! Bang on.":f>=.6?"Maith thú! Close enough.":f>=.3?"In the right ballpark.":f>0?"A good bit out.":"Way off, but now you know.";
+  let h=`<div class="ruler" style="margin-top:14px">${ticksHTML(q.lo,q.hi)}<div style="height:44px"></div>
+    ${r.bet?`<div class="band" style="left:calc(15px + (100% - 30px) * ${pct(r.blo,q.lo,q.hi)/100});width:calc((100% - 30px) * ${(pct(r.bhi,q.lo,q.hi)-pct(r.blo,q.lo,q.hi))/100});min-width:10px"></div>`:pinHTML("you",r.guess,q.lo,q.hi)}
+    ${pinHTML("ans",q.a,q.lo,q.hi)}</div>
+  <section class="card result drop">
+    <div class="pts">${r.pts} <small>/ ${VAL[k]}${r.help?" · used help":""}</small></div>
+    <p class="verdict ${r.pts>0?"ok":"no"}">${verdict}</p>
+    <div class="cmp"><div class="you"><div class="k">${r.bet?"Your range":"Your guess"}</div><div class="v">${r.bet?`${fmt(r.blo)} – ${fmt(r.bhi)}`:fmt(r.guess)}</div></div><div class="ans"><div class="k">Answer (${esc(q.unit)})</div><div class="v">${fmt(q.a)}</div></div></div>
+    ${r.bet?"":`<p class="off">${offText(r.guess,q.a)}</p>`}
+    ${q.factors?workHTML(k):""}
+    <p class="fact">${esc(q.fact)}</p>
+    <p class="src">Source: <a href="${esc(q.src.url)}" target="_blank" rel="noopener">${esc(q.src.name)}</a></p>
+  </section>`;
+  return h;
+}
+function workHTML(k){
+  const q=Q(k),r=st.rounds[k],mine=r.help;
+  let worst=-1,wv=0;
+  if(mine)q.factors.forEach((f,i)=>{if(f.fixed)return;const e=Math.abs(Math.log10(r.fvals[i]/f.v));if(e>wv){wv=e;worst=i;}});
+  const rows=q.factors.map((f,i)=>`<tr class="${i===worst&&wv>FULL?"worst":""}"><td>${i===0?"":f.op+" "}${esc(f.label)}${f.assume?" <small>(assumed)</small>":""}</td>${mine?`<td class="num">${f.fixed?"":fmt(r.fvals[i])}</td>`:""}<td class="num">${fmt(f.v)}${f.unit&&!f.fixed?` <small>${esc(f.unit)}</small>`:""}</td></tr>`).join("");
+  return `<table class="work"><thead><tr><th>How we worked it out</th>${mine?`<th class="num">You</th>`:""}<th class="num">Us</th></tr></thead><tbody>${rows}</tbody></table>
+  ${mine&&worst>=0&&wv>FULL?`<p class="foot" style="margin-top:6px">Your biggest miss was <b>${esc(q.factors[worst].label.toLowerCase())}</b>.</p>`:""}`;
+}
+function renderBar(){
+  const r=R(),q=Q(st.i),b=$("bar");
+  const sc=`<div class="score">${total()} <span>/ 1000</span></div>`;
+  b.hidden=st.view==="end";if(b.hidden){b.innerHTML="";return;}
+  if(r.done){b.innerHTML=sc+`<button class="btn" id="next">${st.i<4?"Next →":"See your score"}</button>`;$("next").onclick=next;return;}
+  const canHelp=q.factors&&!r.help&&!r.bet;
+  const betBad=r.bet&&!betMult(r.bhi/r.blo);
+  b.innerHTML=sc+`<div class="acts">${canHelp?`<button class="btn alt" id="help">💡 Break it down (−${Math.round(VAL[st.i]*HELP)})</button>`:""}<button class="btn" id="lock" ${betBad?"disabled":""} aria-label="Sin é: lock in your guess">Sin é</button></div>`;
+  if(canHelp)$("help").onclick=useHelp;
+  $("lock").onclick=lockIn;
+}
+function emo(k){const r=st.rounds[k],f=r.pts/VAL[k];if(r.bet)return r.mult?"🎲":"💥";return f>=1?"🎯":f>=.6?"🟢":f>=.3?"🟡":f>0?"🟠":"🔴";}
+function arrow(k){const r=st.rounds[k],q=Q(k);if(r.bet)return r.mult?"×"+r.mult:"✖️";const x=r.guess/q.a;return Math.abs(Math.log10(x))<=FULL?"✔️":x>1?"⬆️":"⬇️";}
+function verdictTotal(t){return t>=950?"Ar fheabhas! A human calculator.":t>=750?"Go hiontach! Great estimating.":t>=500?"Maith thú! In the ballpark.":t>=300?"Not bad: a fair meas.":"Beidh lá eile ag an bPaorach: there'll be another day.";}
+const GAME_URL="https://craic-the-map.onrender.com/meas/";
+function shareText(){const h=st.rounds.filter(r=>r.help).length;return `📏 Meas #${dayNo}\n${st.rounds.map((_,k)=>emo(k)).join("")} ${total()}/1000${h?` · 💡${h}`:""}\n${st.rounds.map((_,k)=>arrow(k)).join(" ")}\nCan you beat me? ${GAME_URL}`;}
+const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
+function renderEnd(){
+  const t=total(),daily=st.mode==="daily";
+  const list=`<ul class="learn">${st.rounds.map((r,k)=>{const q=Q(k);return `<li><span class="i">${k+1}</span><div><div class="w">${esc(q.q)}</div><div class="m">${r.bet?`You: ${fmt(r.blo)}–${fmt(r.bhi)}`:`You: ${fmt(r.guess)}`} · Answer: ${fmt(q.a)} ${esc(q.unit)}</div></div><span class="r">${emo(k)} ${r.pts}</span></li>`;}).join("")}</ul>`;
+  const s=store.stats;
+  let h=`<section class="card final drop"><h2>${daily?`Today's five, #${dayNo}`:"Practice round"}</h2><div class="result" style="margin-top:0"><div class="pts">${t} <small>/ 1000</small></div><p class="verdict">${verdictTotal(t)}</p></div>${list}`;
+  if(daily){
+    h+=`<div class="share">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a><button class="btn alt" id="copy">Copy</button></div>
+    ${s?`<p class="foot">Played ${s.played} · best ${s.best} · streak ${s.streak} day${s.streak===1?"":"s"}</p>`:""}
+    <div class="end" style="margin-top:10px"><button class="chip" id="toPractice">Practice round</button><a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/focal/">🗣️ Cúpla Focal</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/spot/">⚽ Spot the Ball</a></div>
+    <p class="foot">New numbers at midnight. Every answer links to its source.</p>`;
+  }else h+=`<div class="end" style="margin-top:12px"><button class="btn" id="toPractice">Another practice round</button><button class="chip" id="toToday">Back to today</button></div>`;
+  h+=`</section>`;
+  $("main").innerHTML=h;$("bar").innerHTML="";$("bar").hidden=true;
+  const c=$("copy");if(c)c.onclick=()=>{try{navigator.clipboard.writeText(shareText()).then(()=>{c.textContent="Copied ✓";},()=>{c.textContent="Select the text above";});}catch(e){c.textContent="Select the text above";}};
+  const p=$("toPractice");if(p)p.onclick=startPractice;
+  const td=$("toToday");if(td)td.onclick=startDaily;
+}
+
+/* ---------- how to play ---------- */
+function howHTML(){return `<div class="how"><h2>How to play</h2><ol>
+<li>Five Irish numbers a day, from easy to hard. Slide the pin along the ruler to your guess, nudge it with − and +, or type it (35000, 35k and 2.5 million all work).</li>
+<li>The ruler goes up in powers of ten, so being twice too high costs the same as being half too low.</li>
+<li>Within 10% scores full marks. Rounds 1 to 3 drop to zero at 3 times out.</li>
+<li>Rounds 4 and 5 are <b>Fermi questions</b>: you can't look them up, you reason them out. They're scored more kindly, dropping to zero at 10 times out. Stuck? <b>💡 Break it down</b> splits the question into smaller guesses and does the sums for you, for a quarter of the points.</li>
+<li>Happy with your guess? Press <b>Sin é</b> (that's it).</li>
+<li>In round 5 you can <b>bet on a range</b> instead. If the answer lands inside, a range up to 2× wide pays double, up to 5× pays 1.5× and up to 10× pays 1.2×. Miss and it's zero.</li></ol>
+<p class="foot">Every answer links to its source, mostly the CSO and Met Éireann. Where we had to assume something (like walking at 5 km/h) we say so.</p></div>`;}
+function openSheet(html){$("sheetBody").innerHTML=html;$("sheet").hidden=false;$("sheetX").focus();}
+function closeSheet(){$("sheet").hidden=true;}
+$("sheetX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet();};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
+$("navHow").onclick=()=>openSheet(howHTML());
+$("navToday").onclick=startDaily;
+$("navPractice").onclick=startPractice;
+if(!store.seenHow){store.seenHow=1;save();setTimeout(()=>openSheet(howHTML()),300);}
+startDaily();
+window.__meas={get st(){return st;},score,QUESTIONS,dayNo,fmt,parseNum,factorProduct};
+}
+</script>
+</body>
+</html>

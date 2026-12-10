@@ -35,7 +35,7 @@ h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
 .stars{color:var(--hi);letter-spacing:1px}
 .worth b{color:var(--ink);font-size:18px}
 /* the photo and its tiles */
-.frame{position:relative;margin:0 auto;border-radius:12px;overflow:hidden;background:var(--sea);box-shadow:0 10px 30px -12px rgba(6,30,34,.55);max-height:62vh;max-width:100%}
+.frame{position:relative;margin:0 auto;border-radius:12px;overflow:hidden;background:var(--sea);box-shadow:0 10px 30px -12px rgba(6,30,34,.55);max-width:100%}
 .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .tiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr)}
 .tiles i{background:var(--sea);border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;color:rgba(255,255,255,.28);font:800 clamp(14px,3vw,22px) Figtree,sans-serif;font-style:normal;transition:opacity .45s ease,transform .45s ease}
@@ -56,17 +56,25 @@ h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
 form.guess{display:flex;gap:8px}
 form.guess input{flex:1;font:600 18px Figtree,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);min-height:52px}
 form.guess input:focus{outline:none;border-color:var(--hi)}
-.sugg{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.sugg li{padding:8px 14px;border-radius:999px;cursor:pointer;font:600 15px Figtree,sans-serif;min-height:40px;display:flex;align-items:center;background:var(--panel);border:1px solid var(--line)}
+/* suggestions float over the row below the box, so the page never changes height while you type */
+.sugg{list-style:none;margin:0;padding:6px 0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;position:absolute;left:0;right:0;top:100%;z-index:3;background:var(--panel)}
+.sugg::-webkit-scrollbar{display:none}
+.sugg li{flex:none;white-space:nowrap;padding:8px 14px;border-radius:999px;cursor:pointer;font:600 15px Figtree,sans-serif;min-height:40px;display:flex;align-items:center;background:var(--panel);border:1px solid var(--line)}
 .sugg li[aria-selected=true],.sugg li:hover{border-color:var(--hi);background:light-dark(#fff1ea,#33231b)}
 .shake{animation:shake .35s}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
-.tries{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;min-height:8px;align-items:center}
+.tries{display:flex;gap:6px;margin-top:8px;height:30px;align-items:center;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.tries::-webkit-scrollbar{display:none}
+.tries .hintc{background:light-dark(#fff1ea,#33231b);color:var(--ink);border-radius:999px;padding:3px 10px;font:600 13px Figtree,sans-serif}
+.tries s,.tries .foot,.tries .hintc{flex:none}
 .tries s{background:light-dark(#fbe3df,#3a1f1b);color:var(--bad);border-radius:999px;padding:3px 10px;font:600 13px Figtree,sans-serif}
-.bar{position:sticky;bottom:0;background:var(--bg);z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:12px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;margin-top:6px}
+/* not sticky: a pinned bar jumps about on phones when the keyboard opens */
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:12px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;margin-top:6px}
+.bar .acts{display:flex;gap:8px;margin-left:auto}
 .btn{border:0;border-radius:12px;padding:12px 20px;font:800 16px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:48px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .btn:disabled{background:var(--line);color:var(--soft);cursor:default}
 .btn.alt{background:var(--sea)}
+.btn.alt:disabled{background:var(--line);color:var(--soft)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .wa{background:#25d366;color:#08331a}
 button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
@@ -97,6 +105,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:
 .sheet-in{width:min(560px,100%);max-height:min(88vh,820px);overflow:auto;position:relative;padding:18px 18px 20px}
 .x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:800 16px Figtree,sans-serif;cursor:pointer}
 .how ol{padding-left:1.2em;margin:6px 0}.how li{margin:6px 0}.how p{margin:6px 0}
+@media(max-width:560px){header{padding-block:8px 6px}h1 small{font-size:12px}.card{padding:12px}.chip{min-height:32px;padding:4px 10px}.rounds i{width:18px}.btn{padding:10px 16px}}
 @media(prefers-reduced-motion:no-preference){.drop{animation:drop .35s ease-out}@keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}}
 @media(prefers-reduced-motion:reduce){.shake,.tiles i.fresh{animation:none}.tiles i{transition:none}}
 </style>
@@ -125,7 +134,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 /* Scoring: five landmarks worth 100/150/200/250/300 (1000 in all). You get the full value if you name it
    with one tile showing, and a sixteenth less for every extra tile. A wrong guess lifts another tile straight away.
    Three wrong guesses and the round is over. */
-const VAL=[100,150,200,250,300],N=16,STEP=5000,MAX_MISS=3;
+const VAL=[100,150,200,250,300],N=16,STEP=5000,MAX_MISS=3,HINT_COST=.25;
+const country=w=>w.place.split(",").pop().trim();
 const PHOTO=id=>(window.GANDER_PHOTOS&&GANDER_PHOTOS[id])||"photos/"+id+".jpg";
 const pad=n=>String(n).padStart(2,"0");
 function dayKey(t){const d=t?new Date(t):new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
@@ -185,7 +195,7 @@ function startDaily(){
 function startPractice(){stop();st=newGame("practice");render();}
 const lm=k=>LANDMARKS[st.ids[k]];
 const R=()=>st.rounds[st.i];
-const worth=(k,shown)=>Math.round(VAL[k]*(N+1-Math.max(1,shown))/N);
+const worth=(k,shown,hint)=>Math.round(VAL[k]*(N+1-Math.max(1,shown))/N*(hint?1-HINT_COST:1));
 const total=()=>st.rounds.reduce((s,r)=>s+r.pts,0);
 function persist(){if(st.mode==="daily"){store.daily=st;save();}}
 
@@ -206,13 +216,14 @@ function guess(text){
   const r=R(),w=lm(st.i);if(r.done||!r.started)return;
   text=text.trim();if(!text)return;
   hideSugg();
-  if(isRight(text,w)){r.ok=true;r.pts=worth(st.i,r.shown);r.done=true;r.said=text;return finishRound();}
+  if(isRight(text,w)){r.ok=true;r.pts=worth(st.i,r.shown,r.hint);r.done=true;r.said=text;return finishRound();}
   if(r.misses.some(m=>key(m)===key(text))){flash();return;}
   r.misses.push(text);
   if(r.misses.length>=MAX_MISS){r.pts=0;r.done=true;return finishRound();}
   r.ms=0;lift();persist();
   $("g").value="";drawTries();flash();
 }
+function useHint(){const r=R();if(r.done||!r.started||r.hint)return;r.hint=true;persist();drawWorth();drawTries();renderBar();}
 function giveUp(){const r=R();if(r.done)return;r.done=true;r.pts=0;r.gaveUp=true;finishRound();}
 function finishRound(){stop();persist();render();}
 function next(){st.i++;if(st.i>=5){st.view="end";finish();}persist();render();window.scrollTo({top:0,behavior:"smooth"});}
@@ -234,7 +245,7 @@ function renderRounds(){
 function frameStyle(w){
   /* keep the photo's own shape, but no taller than 3:4 and no wider than 16:9 */
   const ar=Math.min(16/9,Math.max(3/4,w.w/w.h));
-  return `aspect-ratio:${ar.toFixed(4)};width:min(100%,calc(62vh * ${ar.toFixed(4)}))`;
+  return `aspect-ratio:${ar.toFixed(4)};width:min(100%,calc(62vh * ${ar.toFixed(4)}))" data-ar="${ar.toFixed(4)}`;
 }
 function credit(w){return `Photo: ${esc(w.by)}, ${w.licUrl?`<a href="${esc(w.licUrl)}" target="_blank" rel="noopener">${esc(w.lic)}</a>`:esc(w.lic)}, via <a href="${esc(w.src)}" target="_blank" rel="noopener">Wikimedia Commons</a> (resized).`;}
 function render(){
@@ -255,7 +266,7 @@ function render(){
   }else{
     h+=`<div class="result drop">
       <div class="pts">${r.pts} <small>/ ${VAL[k]}</small></div>
-      <p class="verdict ${r.ok?"ok":"no"}">${r.ok?(r.shown<=2?"Unreal! Barely a glimpse.":r.shown<=6?"Maith thú! Sharp eyes.":r.shown<=11?"Got it!":"Got there in the end."):(r.gaveUp?"No bother, here it is.":"Mí-ádh! Out of guesses.")}${r.ok?` <span style="color:var(--soft);font-weight:600">${r.shown} of 16 tiles</span>`:""}</p>
+      <p class="verdict ${r.ok?"ok":"no"}">${r.ok?(r.shown<=2?"Unreal! Barely a glimpse.":r.shown<=6?"Maith thú! Sharp eyes.":r.shown<=11?"Got it!":"Got there in the end."):(r.gaveUp?"No bother, here it is.":"Mí-ádh! Out of guesses.")}${r.ok?` <span style="color:var(--soft);font-weight:600">${r.shown} of 16 tiles${r.hint?" · hint used":""}</span>`:""}</p>
       <p class="ans">${esc(w.name)}<span>${esc(w.place)}</span></p>
       <p class="fact">${esc(w.fact)}</p>
       <p class="credit">${credit(w)}</p>
@@ -264,10 +275,32 @@ function render(){
   h+=`</section>`;
   $("main").innerHTML=h;
   drawTiles(false);drawWorth();drawClock();
-  if(!r.done)drawTries();
+  if(!r.done)drawTries();else document.body.classList.remove("typing");
   wire();
   renderBar();
+  fit();
 }
+/* Size the photo so the whole round (photo, clock, guess box and buttons) fits on the screen without scrolling.
+   On a phone, while the keyboard is up, shrink it further so the photo stays in view above the box. */
+const touch=matchMedia("(pointer:coarse)").matches;
+function fit(){
+  const f=document.querySelector(".frame[data-ar]");if(!f||!st||st.view==="end"||R().done)return;
+  const ar=+f.dataset.ar,fh=f.getBoundingClientRect().height,vv=window.visualViewport;
+  const typing=document.body.classList.contains("typing")&&$("gf");
+  /* room for the photo once everything else on the page has its space (desktops keep at least 45% of the window) */
+  let room=Math.max(touch?220:innerHeight*.45,innerHeight-(document.querySelector(".app").getBoundingClientRect().height-fh)-8);
+  if(typing){
+    /* keyboard up: only the visible part of the screen counts, and the photo never grows */
+    const card=f.closest(".card");
+    const rest=$("gf").getBoundingClientRect().bottom-card.getBoundingClientRect().top-fh+56;
+    room=Math.min(room,Math.max(130,(vv?vv.height:innerHeight)-rest-8));
+  }
+  f.style.width=`min(100%,${(Math.min(room,640)*ar).toFixed(1)}px)`;
+  if(typing){const top=f.closest(".card").getBoundingClientRect().top+scrollY-4;window.scrollTo(0,Math.max(0,top));}
+}
+let fitT=0;const refit=()=>{cancelAnimationFrame(fitT);fitT=requestAnimationFrame(fit);};
+addEventListener("resize",refit);
+if(window.visualViewport)visualViewport.addEventListener("resize",refit);
 function wire(){
   const r=R(),img=$("ph"),gb=$("go");
   if(gb){
@@ -284,7 +317,8 @@ function wire(){
     if(["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();i=e.key==="ArrowDown"?(i+1)%items.length:(i<=0?items.length-1:i-1);items.forEach((li,j)=>li.setAttribute("aria-selected",j===i));}
     else if(e.key==="Escape"){hideSugg();}
   };
-  inp.onblur=()=>setTimeout(hideSugg,150);
+  inp.onblur=()=>setTimeout(()=>{if(document.activeElement===inp)return;hideSugg();if(document.body.classList.contains("typing")){document.body.classList.remove("typing");refit();}},200);
+  inp.onfocus=()=>{if(touch&&!document.body.classList.contains("typing")){document.body.classList.add("typing");refit();setTimeout(refit,350);}};
   if(r.started&&!r.done){run();if(!matchMedia("(pointer:coarse)").matches)inp.focus();}
 }
 function showSugg(q){
@@ -304,7 +338,7 @@ function drawTiles(animate){
 }
 function drawWorth(){
   const r=R(),el=$("worth");if(!el)return;
-  el.innerHTML=r.done?"":`Worth <b>${worth(st.i,r.shown||1)}</b> of ${VAL[st.i]}`;
+  el.innerHTML=r.done?"":`Worth <b>${worth(st.i,r.shown||1,r.hint)}</b> of ${VAL[st.i]}`;
   const nt=$("ntiles");if(nt)nt.textContent=`${r.shown||0} of 16 tiles showing`;
 }
 function drawClock(){
@@ -316,26 +350,26 @@ function drawClock(){
 }
 function drawTries(){
   const r=R(),el=$("tries");if(!el)return;
-  el.innerHTML=r.misses.map(m=>`<s>${esc(m)}</s>`).join("")+(r.misses.length?`<span class="foot" style="margin:0">Each miss lifts a tile · ${MAX_MISS-r.misses.length} ${MAX_MISS-r.misses.length===1?"guess":"guesses"} left</span>`:"");
+  el.innerHTML=(r.hint?`<span class="hintc">💡 It's in ${esc(country(lm(st.i)))}</span>`:"")+r.misses.map(m=>`<s>${esc(m)}</s>`).join("")+(r.misses.length?`<span class="foot" style="margin:0">Each miss lifts a tile · ${MAX_MISS-r.misses.length} ${MAX_MISS-r.misses.length===1?"guess":"guesses"} left</span>`:"");
 }
 function renderBar(){
   const r=R(),b=$("bar");
   const sc=`<div class="score">${total()} <span>/ 1000</span></div>`;
   b.hidden=st.view==="end";if(b.hidden){b.innerHTML="";return;}
   if(r.done){b.innerHTML=sc+`<button class="btn" id="next">${st.i<4?"Next landmark →":"See your score"}</button>`;$("next").onclick=next;$("next").focus({preventScroll:true});return;}
-  b.innerHTML=sc+`<button class="btn ghost" id="give" ${r.started?"":"disabled"}>Show me</button>`;
-  $("give").onclick=giveUp;
+  b.innerHTML=sc+`<div class="acts"><button class="btn alt" id="hint" ${r.started&&!r.hint?"":"disabled"} title="Shows the country. Costs a quarter of the points.">💡 ${r.hint?"Hint used":"Hint"}</button><button class="btn ghost" id="give" ${r.started?"":"disabled"}>Show me</button></div>`;
+  $("hint").onclick=useHint;$("give").onclick=giveUp;
 }
 function emo(k){const r=st.rounds[k];if(!r.ok)return"⬛";return r.shown<=3?"🟩":r.shown<=7?"🟨":r.shown<=11?"🟧":"🟥";}
 function verdict(t){return t>=850?"Eagle eyes! You hardly needed a gander.":t>=650?"Go hiontach! Well travelled.":t>=450?"Maith thú! Not bad at all.":t>=250?"Getting there. Have another gander tomorrow.":"Beidh lá eile ag an bPaorach: there'll be another day.";}
 const GAME_URL="https://craic-the-map.onrender.com/gander/";
-function shareText(){return `👀 Have a Gander #${dayNo}\n${st.rounds.map((_,k)=>emo(k)).join("")} ${total()}/1000\n${st.rounds.map(r=>r.ok?r.shown:"✗").join(" · ")} tiles\nCan you beat me? ${GAME_URL}`;}
+function shareText(){return `👀 Have a Gander #${dayNo}\n${st.rounds.map((_,k)=>emo(k)).join("")} ${total()}/1000\n${st.rounds.map(r=>r.ok?r.shown+(r.hint?"💡":""):"✗").join(" · ")} tiles\nCan you beat me? ${GAME_URL}`;}
 const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
 function renderEnd(){
   stop();
   const t=total(),daily=st.mode==="daily";
-  const list=`<ul class="learn">${st.rounds.map((r,k)=>{const w=lm(k);return `<li><img class="th" src="${esc(PHOTO(w.id))}" alt=""><div><div class="w">${esc(w.name)}</div><div class="m">${esc(w.place)} · ${r.ok?`${r.shown} tile${r.shown>1?"s":""}`:"missed"}</div></div><span class="r">${emo(k)} ${r.pts}</span><span class="c">${credit(w)}</span></li>`;}).join("")}</ul>`;
+  const list=`<ul class="learn">${st.rounds.map((r,k)=>{const w=lm(k);return `<li><img class="th" src="${esc(PHOTO(w.id))}" alt=""><div><div class="w">${esc(w.name)}</div><div class="m">${esc(w.place)} · ${r.ok?`${r.shown} tile${r.shown>1?"s":""}${r.hint?" + hint":""}`:"missed"}</div></div><span class="r">${emo(k)} ${r.pts}</span><span class="c">${credit(w)}</span></li>`;}).join("")}</ul>`;
   const s=store.stats;
   let h=`<section class="card final drop"><h2>${daily?`Today's five, #${dayNo}`:"Practice round"}</h2><div class="result" style="margin-top:0"><div class="pts">${t} <small>/ 1000</small></div><p class="verdict">${verdict(t)}</p></div>${list}`;
   if(daily){
@@ -360,6 +394,7 @@ function howHTML(){return `<div class="how"><h2>How to play</h2><ol>
 <li>Another random tile lifts every 5 seconds. Type the landmark's name and pick it from the list.</li>
 <li>Name it with one tile showing for full points. Each extra tile knocks off a sixteenth.</li>
 <li>A wrong guess lifts another tile straight away. Three wrong guesses and the answer is shown.</li>
+<li>Stuck? <b>💡 Hint</b> tells you the country, but takes a quarter off the landmark's points.</li>
 <li>Five landmarks a day, from famous to tricky, worth 100, 150, 200, 250 and 300 points: 1000 in all.</li></ol>
 <p>Marking is lenient: capitals, accents, "the" and small typos don't matter, and other names count (Elizabeth Tower for Big Ben, Colosseo for the Colosseum).</p>
 <p class="foot">The clock pauses if you leave the page. Photos come from Wikimedia Commons; each photographer is credited after the round.</p></div>`;}

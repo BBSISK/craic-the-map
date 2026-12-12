@@ -136,6 +136,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:
   </div>
 <div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
 
+<script src="/suite.js"></script>
 <script src="questions.js"></script>
 <script>
 {
@@ -207,6 +208,7 @@ function lockIn(){const r=R();if(r.done)return;r.pts=score(st.i);r.done=true;per
 function next(){st.i++;if(st.i>=5){st.view="end";finish();}persist();render();window.scrollTo({top:0,behavior:"smooth"});}
 function finish(){
   if(st.mode!=="daily")return;
+  if(window.Suite)Suite.finish("meas",total());
   const s=store.stats=store.stats||{played:0,best:0,streak:0};
   if(s.lastDay===TODAY)return;
   const yk=dayKey(new Date(Date.now()-864e5));
@@ -352,7 +354,7 @@ function renderEnd(){
   if(daily){
     h+=`<div class="share">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a><button class="btn alt" id="copy">Copy</button></div>
     ${s?`<p class="foot">Played ${s.played} · best ${s.best} · streak ${s.streak} day${s.streak===1?"":"s"}</p>`:""}
-    <div class="end" style="margin-top:10px"><button class="chip" id="toPractice">Practice round</button><a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/focal/">🗣️ Cúpla Focal</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/spot/">⚽ Spot the Ball</a></div>
+    <div class="end" style="margin-top:10px"><button class="chip" id="toPractice">Practice round</button>${window.Suite?Suite.chipHTML():""}<a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/focal/">🗣️ Cúpla Focal</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/spot/">⚽ Spot the Ball</a></div>
     <p class="foot">New numbers at midnight. Every answer links to its source.</p>`;
   }else h+=`<div class="end" style="margin-top:12px"><button class="btn" id="toPractice">Another practice round</button><button class="chip" id="toToday">Back to today</button></div>`;
   h+=`</section>`;
@@ -379,7 +381,9 @@ $("navHow").onclick=()=>openSheet(howHTML());
 $("navToday").onclick=startDaily;
 $("navPractice").onclick=startPractice;
 if(!store.seenHow){store.seenHow=1;save();setTimeout(()=>openSheet(howHTML()),300);}
+if(window.Suite&&store.stats&&store.stats.lastDay===TODAY)Suite.mark("meas");
 startDaily();
+if(window.Suite&&st.mode==="daily"&&st.view==="end")Suite.mark("meas",total());
 window.__meas={get st(){return st;},score,QUESTIONS,dayNo,fmt,parseNum,factorProduct};
 }
 </script>

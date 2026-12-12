@@ -173,12 +173,12 @@ function next() {
 }
 function acceptBonus() { touched = false; st.game[5] = st.bonusPlace; st.w[5] = 0; st.round = 5; st.revealed = false; st.phase = "play"; render(); drawMarks(); resetView(); }
 function finish() {
+  if (st.mode === "daily" && window.Suite) Suite.finish("craic", total(), 2500);
   st.phase = "final"; render(); drawMarks();
   fitTo(st.guesses.flatMap((g, i) => g ? [[g.lon, g.lat], [st.game[i].lon, st.game[i].lat]] : []), 8);
   if (st.mode !== "daily") return;
   store.hist[TODAY] = total(); store.base[TODAY] = baseScore(); store.daily = { date: TODAY, st };
-  const askSpot = store.spotAsked !== TODAY; store.spotAsked = TODAY; save();
-  if (askSpot) setTimeout(() => { if (!sheet) openSheet("spot"); }, 2500);
+  save();
   api("/api/play", { id: pid(), day: TODAY, base: Math.max(0, Math.min(1000, Math.round(baseScore()))), county: store.county || "" }).catch(() => { });
   pushScore();
   if (!store.county && baseScore() > THRESHOLD) setTimeout(() => openSheet("league"), 1200);
@@ -266,8 +266,7 @@ $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSh
 document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet) closeSheet(); });
 function refreshSheet() {
   if (!sheet) return; const b = $("sheetBody");
-  b.innerHTML = ({ stats: statsHTML, yest: yestHTML, practice: practiceHTML, league: leagueHTML, menu: menuHTML, how: howHTML, spot: spotHTML })[sheet]();
-  const sl = $("spotLater"); if (sl) sl.onclick = closeSheet;
+  b.innerHTML = ({ stats: statsHTML, yest: yestHTML, practice: practiceHTML, league: leagueHTML, menu: menuHTML, how: howHTML })[sheet]();
   b.querySelectorAll("[data-cat]").forEach(el => el.onclick = () => startPractice(el.dataset.cat));
   b.querySelectorAll("[data-county]").forEach(el => el.onclick = () => setCounty(el.dataset.county));
   b.querySelectorAll("[data-tab]").forEach(el => el.onclick = () => { leagueTab = el.dataset.tab; refreshSheet(); });
@@ -388,22 +387,8 @@ function panelHTML() {
   const w = st.w[st.round];
   return `<div class="drop"><div class="row"><div class="pts">${g.pts} <small>points${w > 1 ? ` (${g.s} × ${w})` : ""}</small></div>${scoreLine()}</div><p><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${esc(p.en)} is in Co. ${esc(cName(p.county))}.${g.bonus ? ` You got the ${g.bonus} bonus.` : ""}</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">${lastLabel}</button></div></div>`;
 }
-// The after-game pop-up takes turns between the sister games, one a day.
-// Up to 10 Dec 2026 (dayNo 10) it rotated three games; from 11 Dec Meas joins and it rotates four.
-function sideGame() {
-  if (dayNo < 11) return ["focal", "gander", "spot"][dayNo % 3];
-  return ["meas", "focal", "gander", "spot"][(dayNo - 11) % 4];
-}
-const SIDE = {
-  meas: ["📏", "Meas", "our new daily numbers game. Five Irish numbers, from a county's population to how much rain falls on Ireland in a year. Get closest without looking it up."],
-  focal: ["🗣️", "Cúpla Focal", "our new daily word game. Five Irish words, easy to hard. Guess what each one means in English, with clues if you need them."],
-  gander: ["👀", "Have a Gander", "our new daily game. A famous landmark hides under 16 tiles and one lifts every 5 seconds. Name it early for more points."],
-  spot: ["⚽", "Spot the Ball", "our new daily game. The ball has been taken out of five real match photos. Tap where you think it was. Closest wins."]
-};
-function spotHTML() {
-  const g = sideGame(), [icon, name, blurb] = SIDE[g];
-  return `<div class="spotpop"><div class="spotball">${icon}</div><h2>Fancy another one?</h2><p>Try <b>${name}</b>, ${blurb}</p><div class="end"><a class="btn" href="/${g}/">Play ${name}</a><button class="btn alt" id="spotLater">Not now</button></div><p class="foot">It's on the same site, and your Craic the Map score is saved.</p></div>`;
-}
+// The after-game pop-up now lives in suite.js: it sends the player on to the next game
+// they haven't played today, and shows the full set when all five are done.
 function finalHTML() {
   const daily = st.mode === "daily", s = streaks(), b = st.guesses[5], base = baseScore();
   let h = `<div class="drop"><div class="row" style="align-items:flex-end"><div class="pts" style="font-size:46px">${fmt(daily ? total() : base)} <small>/ ${daily ? (b ? "1,500" : "1,000") : fmt(maxBase())}</small></div>${b ? `<div class="mult" style="font-size:26px${bonusDelta() < 0 ? ";color:#d64545" : ""}">${signed(bonusDelta())}</div>` : ""}</div><p>${daily ? verdict(base) : `Practice: ${esc(CATS_PL[st.cat])}`}${b ? ` ${fmt(base)} before the bonus (×${b.mult.toFixed(2)}).` : ""}${daily && s.cur > 0 ? ` · 🔥 ${s.cur}-day streak` : ""}</p>`;
@@ -412,7 +397,7 @@ function finalHTML() {
     h += store.county
       ? `<div class="status${counts ? "" : " no"}">${counts ? `✓ Counts for Co. ${esc(cName(store.county))} in the league.` : `You needed over 550 in the five main rounds for this to count for Co. ${esc(cName(store.county))}. Next time!`}</div>`
       : `<div class="status${counts ? "" : " no"}">${counts ? "Over 550, so this can count for your county." : "Score over 550 in the main rounds to count for a county."} <a href="#" id="toLeague2" style="color:inherit;font-weight:800">Pick your county</a></div>`;
-    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button><a class="chip spot" href="/spot/">⚽ Spot the Ball</a><a class="chip spot" href="/focal/">🗣️ Cúpla Focal</a><a class="chip spot" href="/gander/">👀 Have a Gander</a><a class="chip spot" href="/meas/">📏 Meas</a></div><p class="foot">Next game at midnight.</p>`;
+    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button>${window.Suite ? Suite.chipHTML() : ""}<a class="chip spot" href="/spot/">⚽ Spot the Ball</a><a class="chip spot" href="/focal/">🗣️ Cúpla Focal</a><a class="chip spot" href="/gander/">👀 Have a Gander</a><a class="chip spot" href="/meas/">📏 Meas</a></div><p class="foot">Next game at midnight.</p>`;
   } else {
     h += `<div class="end" style="margin-top:10px"><button class="btn" id="again">Another round</button><button class="btn ghost" id="toToday">Today's game</button></div>`;
   }
@@ -448,6 +433,7 @@ $("navMenu").onclick = () => openSheet("menu");
 
 /* ---------- boot ---------- */
 initMap();
+if (window.Suite && store.hist && store.hist[TODAY] != null) Suite.mark("craic", store.hist[TODAY]);
 goToday();
 fetch("counties.json").then(r => r.json()).then(j => { COUNTIES = j; addCounties(); drawMarks(); }).catch(() => { });
 initLeague();

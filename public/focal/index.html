@@ -103,6 +103,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:
 </div>
 <div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
 
+<script src="/suite.js"></script>
 <script src="words.js"></script>
 <script>
 {
@@ -183,6 +184,7 @@ function giveUp(){const r=R();if(r.done)return;r.done=true;r.pts=0;r.gaveUp=true
 function next(){st.i++;if(st.i>=5){st.view="end";finish();}persist();render();window.scrollTo({top:0,behavior:"smooth"});}
 function finish(){
   if(st.mode!=="daily")return;
+  if(window.Suite)Suite.finish("focal",total());
   const s=store.stats=store.stats||{played:0,best:0,streak:0,last:null};
   if(s.lastDay===TODAY)return;
   const y=new Date(Date.now()-864e5),yk=y.getFullYear()+"-"+pad(y.getMonth()+1)+"-"+pad(y.getDate());
@@ -257,7 +259,7 @@ function renderEnd(){
   if(daily){
     h+=`<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share?`<button class="btn alt" id="nshare">Share…</button>`:""}<button class="btn alt" id="copy">Copy</button></div>
     ${s?`<p class="foot">Played ${s.played} · best ${s.best} · streak ${s.streak} day${s.streak===1?"":"s"}</p>`:""}
-    <div class="end" style="margin-top:10px"><button class="chip" id="toPractice">Five more words</button><a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/spot/">⚽ Spot the Ball</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/meas/">📏 Meas</a></div>
+    <div class="end" style="margin-top:10px"><button class="chip" id="toPractice">Five more words</button>${window.Suite?Suite.chipHTML():""}<a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/spot/">⚽ Spot the Ball</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/meas/">📏 Meas</a></div>
     <p class="foot">New words at midnight. There are 100 words so far, 20 at each level.</p>`;
   }else{
     h+=`<div class="end" style="margin-top:12px"><button class="btn" id="toPractice">Five more words</button><button class="chip" id="toToday">Back to today</button></div>`;
@@ -287,7 +289,9 @@ $("navToday").onclick=startDaily;
 $("navPractice").onclick=startPractice;
 
 if(!store.seenHow){store.seenHow=1;save();setTimeout(()=>openSheet(howHTML()),300);}
+if(window.Suite&&store.stats&&store.stats.lastDay===TODAY)Suite.mark("focal");
 startDaily();
+if(window.Suite&&st.mode==="daily"&&st.view==="end")Suite.mark("focal",total());
 window.__cf={isRight,dailyIds,get st(){return st;},WORDS,dayNo};
 }
 </script>

@@ -280,7 +280,7 @@ const hearURL=ga=>"https://www.teanglann.ie/en/fuaim/"+encodeURIComponent(ga.spl
 function ladderSVG(L){
   const y=i=>166-i*16;let g="";
   for(let i=0;i<NLV;i++){const c=i+1<L?"var(--good)":i+1===L?"var(--hi)":"var(--line)";g+=`<line x1="9" x2="35" y1="${y(i)}" y2="${y(i)}" stroke="${c}" stroke-width="${i+1===L?6:4}" stroke-linecap="round"/>`;}
-  return `<svg viewBox="0 0 44 176" width="44" height="176" aria-hidden="true"><line x1="7" y1="14" x2="7" y2="174" stroke="var(--soft)" stroke-width="3" stroke-linecap="round" opacity=".55"/><line x1="37" y1="14" x2="37" y2="174" stroke="var(--soft)" stroke-width="3" stroke-linecap="round" opacity=".55"/>${g}<circle cx="22" cy="${y(L-1)-9}" r="5" fill="var(--sea)" stroke="var(--panel)" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 44 176" width="44" height="176" aria-hidden="true" style="overflow:visible"><line x1="7" y1="14" x2="7" y2="174" stroke="var(--soft)" stroke-width="3" stroke-linecap="round" opacity=".55"/><line x1="37" y1="14" x2="37" y2="174" stroke="var(--soft)" stroke-width="3" stroke-linecap="round" opacity=".55"/>${g}<text x="22" y="${y(L-1)-1}" font-size="25" text-anchor="middle" style="font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">🧗</text></svg>`;
 }
 function runPips(){
   const top=lv.n>=NLV;

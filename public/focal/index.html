@@ -361,7 +361,7 @@ function renderBar(){
 function emo(k){const r=st.rounds[k],f=r.pts/VAL[k];return !r.ok?"⬛":f>=1?"🟩":f>=.6?"🟨":f>=.3?"🟧":"🟥";}
 function verdict(t){return t>=900?"Ar fheabhas! You've more than a cúpla focal.":t>=700?"Go hiontach! Brilliant.":t>=500?"Maith thú! Well done.":t>=300?"Ag dul i bhfeabhas: getting better.":"Beidh lá eile ag an bPaorach: there'll be another day.";}
 const GAME_URL="https://craic-the-map.onrender.com/focal/";
-function shareText(){const c=st.rounds.reduce((s,r)=>s+r.clues,0);const L=st.lv||lv.n;return `🗣️ Cúpla Focal #${dayNo} · ${LEVELS[L-1].ga} (level ${L})\n${st.rounds.map((_,k)=>emo(k)).join("")} ${total()}/1000${c?` · 💡${c}`:""}\n${verdict(total())}\nCan you beat me? ${GAME_URL}`;}
+function shareText(){return `${st.rounds.map((_,k)=>emo(k)).join("")}\n🏆 ${total().toLocaleString("en-IE")}/1,000\n${GAME_URL}`;}
 const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
 function renderEnd(){

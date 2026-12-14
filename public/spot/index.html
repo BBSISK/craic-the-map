@@ -344,7 +344,7 @@ function scoreOf(d,br){const e=Math.max(0,d-br);return e<=TOL?100:Math.round(100
 const emo=s=>s>=95?"⚽":s>=80?"🟢":s>=55?"🟡":s>=30?"🟠":"🔴";
 function verdict(t){return t>=900?"Eyes like a hawk. Top bins.":t>=750?"Class. You read that like a centre-half.":t>=500?"Decent. A couple of wild ones.":t>=250?"Ah ref, where was it?":"Were you watching the right match?";}
 const GAME_URL="https://craic-the-map.onrender.com/spot/";
-function shareText(){return `⚽ Spot the Ball #${dayNo}\n${st.guesses.map(g=>emo(g.s)).join("")} ${total()}/1000\n${verdict(total())}\nCan you spot it? ${GAME_URL}`;}
+function shareText(){return `${st.guesses.map(g=>emo(g.s)).join("")}\n🏆 ${total().toLocaleString("en-IE")}/1,000\n${GAME_URL}`;}
 
 const svg=$("pic");
 function toSvg(cx,cy){const pt=svg.createSVGPoint();pt.x=cx;pt.y=cy;const m=svg.getScreenCTM();if(!m)return null;const p=pt.matrixTransform(m.inverse());return(p.x<0||p.x>1000||p.y<0||p.y>curH)?null:[p.x,p.y];}

@@ -365,7 +365,7 @@ function renderBar(){
 function emo(k){const r=st.rounds[k];if(!r.ok)return"⬛";return r.shown<=3?"🟩":r.shown<=7?"🟨":r.shown<=11?"🟧":"🟥";}
 function verdict(t){return t>=850?"Eagle eyes! You hardly needed a gander.":t>=650?"Go hiontach! Well travelled.":t>=450?"Maith thú! Not bad at all.":t>=250?"Getting there. Have another gander tomorrow.":"Beidh lá eile ag an bPaorach: there'll be another day.";}
 const GAME_URL="https://craic-the-map.onrender.com/gander/";
-function shareText(){return `👀 Have a Gander #${dayNo}\n${st.rounds.map((_,k)=>emo(k)).join("")} ${total()}/1000\n${st.rounds.map(r=>r.ok?r.shown+(r.hint?"💡":""):"✗").join(" · ")} tiles\nCan you beat me? ${GAME_URL}`;}
+function shareText(){return `${st.rounds.map((_,k)=>emo(k)).join("")}\n🏆 ${total().toLocaleString("en-IE")}/1,000\n${GAME_URL}`;}
 const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
 function renderEnd(){

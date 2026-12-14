@@ -340,20 +340,13 @@ function pickerHTML() {
 /* ---------- render ---------- */
 const emo = s => s >= 95 ? "🎯" : s >= 80 ? "🟢" : s >= 60 ? "🟡" : s >= 30 ? "🟠" : "🔴";
 function verdict(t) { return t >= 900 ? "Savage. You know every boreen." : t >= 750 ? "Grand job, a proper local." : t >= 550 ? "Not bad at all." : t >= 300 ? "Bit of a tourist today." : "Were you looking at the right island?"; }
-const HEART = { "#f6c400": "💛", "#ffffff": "🤍", "#f47b20": "🧡", "#d0102b": "❤️", "#0a7d3b": "💚", "#1f5aa6": "💙", "#111111": "🖤", "#6cace4": "🩵", "#0b2a5b": "💙", "#7a1f3d": "🤎", "#f6a800": "💛", "#f2dd6e": "💛", "#5b2a86": "💜" };
-const hearts = c => { const [a, b] = COLOURS[c] || []; return (HEART[a] || "") + (b && b !== a ? HEART[b] || "" : ""); };
 const bonusDelta = () => total() - baseScore();
 const signed = n => (n >= 0 ? "+" : "−") + fmt(Math.abs(n));
-function verdictEmoji(t) { return t >= 900 ? "🤩" : t >= 750 ? "😎" : t >= 550 ? "🙂" : t >= 300 ? "🧳" : "🙈"; }
 function shareText() {
-  const s = streaks(), b = st.guesses[5], d = bonusDelta();
-  const lines = [`☘️ Craic the Map #${dayNo} 🇮🇪`, st.guesses.slice(0, 5).map(g => emo(g.s)).join("")];
-  if (b) lines.push(`🎲 Bonus ×${b.mult.toFixed(2)} ${d >= 0 ? "📈" : "📉"} ${signed(d)}`);
-  lines.push(`🏆 ${fmt(total())} points`);
-  if (store.county) lines.push(`${hearts(store.county)} Playing for Co. ${cName(store.county)}`);
-  if (s.cur > 1) lines.push(`🔥 ${s.cur}-day streak`);
-  lines.push(`${verdictEmoji(baseScore())} ${verdict(baseScore())}`, `👉 Can you beat me? ${GAME_URL}`);
-  return lines.join("\n");
+  // three lines only: an emoji per round (bonus last), the score, the link
+  const b = st.guesses[5];
+  const row = st.guesses.slice(0, 5).map(g => emo(g.s)).join("") + (b ? " " + emo(b.s) : "");
+  return [row, `🏆 ${fmt(total())}/${b ? "1,500" : "1,000"}`, GAME_URL].join("\n");
 }
 // wa.me mangles emoji on its redirect, so go straight to the app on phones and to api.whatsapp.com elsewhere
 const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);

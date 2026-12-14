@@ -340,10 +340,9 @@ function renderBar(){
   $("lock").onclick=lockIn;
 }
 function emo(k){const r=st.rounds[k],f=r.pts/VAL[k];if(r.bet)return r.mult?"🎲":"💥";return f>=1?"🎯":f>=.6?"🟢":f>=.3?"🟡":f>0?"🟠":"🔴";}
-function arrow(k){const r=st.rounds[k],q=Q(k);if(r.bet)return r.mult?"×"+r.mult:"✖️";const x=r.guess/q.a;return Math.abs(Math.log10(x))<=FULL?"✔️":x>1?"⬆️":"⬇️";}
 function verdictTotal(t){return t>=950?"Ar fheabhas! A human calculator.":t>=750?"Go hiontach! Great estimating.":t>=500?"Maith thú! In the ballpark.":t>=300?"Not bad: a fair meas.":"Beidh lá eile ag an bPaorach: there'll be another day.";}
 const GAME_URL="https://craic-the-map.onrender.com/meas/";
-function shareText(){const h=st.rounds.filter(r=>r.help).length;return `📏 Meas #${dayNo}\n${st.rounds.map((_,k)=>emo(k)).join("")} ${total()}/1000${h?` · 💡${h}`:""}\n${st.rounds.map((_,k)=>arrow(k)).join(" ")}\nCan you beat me? ${GAME_URL}`;}
+function shareText(){return `${st.rounds.map((_,k)=>emo(k)).join("")}\n🏆 ${total().toLocaleString("en-IE")}/1,000\n${GAME_URL}`;}
 const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
 function renderEnd(){

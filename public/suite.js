@@ -59,8 +59,11 @@
   const fmt = n => Number(n).toLocaleString("en-IE");
 
   function shareText(s) {
-    const line = ["craic"].concat(SIDE).map(g => GAMES[g].icon + " " + (s.scores[g] != null ? fmt(s.scores[g]) : "✓")).join("  ");
-    return "I did the full set of Irish daily games today 🇮🇪\n" + line + "\n" + location.origin;
+    // three lines only: each game's icon and score, the total, the link
+    const games = ["craic"].concat(SIDE);
+    const line = games.map(g => GAMES[g].icon + " " + (s.scores[g] != null ? fmt(s.scores[g]) : "✓")).join("  ");
+    const sum = games.reduce((t, g) => t + (Number(s.scores[g]) || 0), 0);
+    return line + "\n🏆 " + fmt(sum) + " points\n" + location.origin;
   }
 
   function css() {

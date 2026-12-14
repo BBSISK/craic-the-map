@@ -74,6 +74,10 @@ h1 b{color:var(--good);font-weight:400}
 .fact{color:var(--soft);font-size:15px}
 .info{margin-top:10px;border-left:4px solid var(--good);padding:2px 0 2px 12px}
 .info .ga{font:800 20px/1.2 Figtree,sans-serif;font-style:italic}
+.info summary{display:flex;align-items:baseline;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;min-height:32px}
+.info summary::-webkit-details-marker{display:none}
+.info .more{flex:none;font:700 13px Figtree,sans-serif;color:var(--sea);white-space:nowrap}
+.info .more::after{content:" ▾"}.info[open] .more::after{content:" ▴"}
 .info p{font-size:15px}
 .info a{color:var(--soft);font-size:13px}
 .sticky{position:sticky;bottom:-12px;background:var(--panel);padding:10px 0 2px;margin-top:8px}

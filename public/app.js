@@ -142,14 +142,24 @@ function drawMarks() {
     map.setFilter("ctarget", ["==", ["get", "n"], st.revealed && !all ? st.game[st.round].county : ""]);
   }
 }
-function fitTo(points, maxZoom) {
+let lastFit = null; // the guess and the answer, so the view can follow the layout as the panel changes
+function fitTo(points, maxZoom, duration) {
   if (!map || !points.length) return;
+  lastFit = { points, maxZoom };
   const b = new maplibregl.LngLatBounds(points[0], points[0]); points.forEach(p => b.extend(p));
-  requestAnimationFrame(() => { map.resize(); map.fitBounds(b, { padding: pad4(), maxZoom: maxZoom || 9, duration: 700 }); });
+  requestAnimationFrame(() => {
+    map.resize(); if ($("map").clientHeight < 50) return;
+    // extra room on top for the pin (it stands 40px above its point), and on the right for the zoom buttons
+    const pd = pad4(), m = $("map"), side = Math.min(48, m.clientWidth * 0.1);
+    map.fitBounds(b, { padding: { top: pd.top + 40, bottom: Math.max(pd.bottom, 28), left: side, right: side + 52 }, maxZoom: maxZoom || 9, duration: duration == null ? 700 : duration });
+  });
 }
 function resetView() { if (map) requestAnimationFrame(() => { map.resize(); if ($("map").clientHeight < 50) return; map.fitBounds(IRL, { padding: pad4(), duration: 500 }); }); }
 let touched = false; // until the player moves the map, keep the whole island in view as the layout settles
-new ResizeObserver(() => { if (!touched && st && st.phase === "play" && !st.revealed) resetView(); }).observe($("map"));
+new ResizeObserver(() => {
+  if (touched || !st || st.phase !== "play") return;
+  if (!st.revealed) resetView(); else if (lastFit) fitTo(lastFit.points, lastFit.maxZoom, 300);
+}).observe($("map"));
 $("map").addEventListener("pointerdown", () => { touched = true; }, { passive: true });
 
 /* ---------- flow ---------- */
@@ -163,15 +173,15 @@ function lockIn() {
   const p = st.game[st.round], g = st.pending, km = hav(g.lat, g.lon, p.lat, p.lon);
   if (inBonus()) { const s = closeness(km); st.guesses[5] = { lon: g.lon, lat: g.lat, km, s, mult: multFor(s), pts: 0 }; }
   else { const { s, bonus } = score(km, countyAt(g.lon, g.lat), p); st.guesses[st.round] = { lon: g.lon, lat: g.lat, km, s, pts: s * st.w[st.round], bonus }; }
-  st.revealed = true; st.pending = null; render(); drawMarks();
+  st.revealed = true; st.pending = null; touched = false; render(); drawMarks();
   fitTo([[g.lon, g.lat], [p.lon, p.lat]], 10);
 }
 function next() {
   if (st.round === 4 && st.mode === "daily" && st.phase === "play") { st.phase = "offer"; render(); drawMarks(); resetView(); return; }
   if (st.round >= 4) return finish();
-  st.round++; st.revealed = false; touched = false; render(); drawMarks(); resetView();
+  st.round++; st.revealed = false; touched = false; lastFit = null; render(); drawMarks(); resetView();
 }
-function acceptBonus() { touched = false; st.game[5] = st.bonusPlace; st.w[5] = 0; st.round = 5; st.revealed = false; st.phase = "play"; render(); drawMarks(); resetView(); }
+function acceptBonus() { touched = false; lastFit = null; st.game[5] = st.bonusPlace; st.w[5] = 0; st.round = 5; st.revealed = false; st.phase = "play"; render(); drawMarks(); resetView(); }
 function finish() {
   if (st.mode === "daily" && window.Suite) Suite.finish("craic", total(), 2500);
   st.phase = "final"; render(); drawMarks();
@@ -359,8 +369,13 @@ function shareText() {
 const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const waLink = () => (isPhone ? "whatsapp://send?text=" : "https://api.whatsapp.com/send?text=") + encodeURIComponent(shareText());
 const stars = l => "★".repeat(Math.min(5, l)) + "☆".repeat(Math.max(0, 5 - l));
+// On phones the place info starts folded so the map keeps room for your pin and the answer;
+// on a laptop it sits open beside the map. Either way the player can open or close it.
+const wide = () => matchMedia("(min-width:860px)").matches;
+let infoOpen = null; // the player's own choice this game, once they've toggled it
 function info(p) {
-  return `<div class="info"><div class="ga" lang="ga">${esc(p.ga)}</div><p><b>The name:</b> ${esc(p.ety)}</p><p><b>Did you know?</b> ${esc(p.fact)}</p><a href="https://www.logainm.ie/en/s?txt=${encodeURIComponent(p.ga)}" target="_blank" rel="noopener">More about this name on logainm.ie</a></div>`;
+  const open = infoOpen == null ? wide() : infoOpen;
+  return `<details class="info" id="info"${open ? " open" : ""}><summary><span class="ga" lang="ga">${esc(p.ga)}</span><span class="more">${open ? "Hide" : "The name &amp; a fact"}</span></summary><p><b>The name:</b> ${esc(p.ety)}</p><p><b>Did you know?</b> ${esc(p.fact)}</p><a href="https://www.logainm.ie/en/s?txt=${encodeURIComponent(p.ga)}" target="_blank" rel="noopener">More about this name on logainm.ie</a></details>`;
 }
 function clueHTML() {
   if (st.phase !== "play") return "";
@@ -415,11 +430,12 @@ function render() {
   $("ga").setAttribute("aria-pressed", String(ga));
   $("clue").innerHTML = clueHTML();
   const pnl = $("panel"); pnl.innerHTML = panelHTML();
-  pnl.classList.toggle("tall", st.phase === "final" || st.revealed);
+  pnl.classList.toggle("tall", st.phase === "final");
   if (!st.revealed) pnl.scrollTop = 0;
   toast(st.phase === "play" && !st.revealed && !st.pending && st.round === 0 && st.mode === "daily" ? "Tap where you think it is" : "");
   const on = (id, f) => { const el = $(id); if (el) el.onclick = e => { e.preventDefault(); f(); }; };
   on("go", () => st.revealed ? next() : lockIn());
+  const inf = $("info"); if (inf) inf.ontoggle = () => { infoOpen = inf.open; const m = inf.querySelector(".more"); if (m) m.textContent = inf.open ? "Hide" : "The name & a fact"; if (inf.open && !wide()) inf.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
   on("bonusYes", acceptBonus); on("bonusNo", finish);
   on("again", () => startPractice(st.cat)); on("toToday", goToday);
   on("toLeague", () => openSheet("league")); on("toLeague2", () => openSheet("league")); on("toPractice", () => openSheet("practice")); on("toStats", () => openSheet("stats"));

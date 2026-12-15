@@ -350,7 +350,7 @@ function finalHTML() {
   let h = `<div class="drop"><div class="row" style="align-items:flex-end"><div class="pts" style="font-size:46px">${fmt(daily ? total() : base)} <small>/ ${daily ? (b ? "1,500" : "1,000") : fmt(maxBase())}</small></div>${b ? `<div class="mult" style="font-size:26px${bonusDelta() < 0 ? ";color:#d64545" : ""}">${signed(bonusDelta())}</div>` : ""}</div><p>${daily ? verdict(base) : `Practice: ${esc(CATS_PL[st.cat])}`}${b ? ` ${fmt(base)} before the bonus (×${b.mult.toFixed(2)}).` : ""}${daily && s.cur > 0 ? ` · 🔥 ${s.cur}-day streak` : ""}</p>`;
   if (daily) {
     h += window.Leagues ? Leagues.endCardHTML({ score: total(), base }) : "";
-    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">🏆 Leagues</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button>${window.Suite ? Suite.chipHTML() : ""}<a class="chip spot" href="/spot/">⚽ Spot the Ball</a><a class="chip spot" href="/focal/">🗣️ Cúpla Focal</a><a class="chip spot" href="/gander/">👀 Have a Gander</a><a class="chip spot" href="/meas/">📏 Meas</a></div><p class="foot">Next game at midnight.</p>`;
+    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">🏆 County</button><button class="chip" id="toFamily">👥 Family</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button>${window.Suite ? Suite.chipHTML() : ""}<a class="chip spot" href="/spot/">⚽ Spot the Ball</a><a class="chip spot" href="/focal/">🗣️ Cúpla Focal</a><a class="chip spot" href="/gander/">👀 Have a Gander</a><a class="chip spot" href="/meas/">📏 Meas</a></div><p class="foot">Next game at midnight.</p>`;
   } else {
     h += `<div class="end" style="margin-top:10px"><button class="btn" id="again">Another round</button><button class="btn ghost" id="toToday">Today's game</button></div>`;
   }
@@ -377,13 +377,14 @@ function render() {
   const inf = $("info"); if (inf) inf.ontoggle = () => { infoOpen = inf.open; const m = inf.querySelector(".more"); if (m) m.textContent = inf.open ? "Hide" : "The name & a fact"; if (inf.open && !wide()) inf.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
   on("bonusYes", acceptBonus); on("bonusNo", finish);
   on("again", () => startPractice(st.cat)); on("toToday", goToday);
-  on("toLeague", () => openSheet("league")); on("toPractice", () => openSheet("practice")); on("toStats", () => openSheet("stats"));
+  on("toLeague", () => openSheet("league")); on("toFamily", () => window.Leagues && Leagues.open("family")); on("toPractice", () => openSheet("practice")); on("toStats", () => openSheet("stats"));
   if (window.Leagues) Leagues.bindEndCard(pnl);
   const ns = $("nshare"); if (ns) ns.onclick = () => navigator.share({ text: shareText() }).catch(() => { });
   const cp = $("copy"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(shareText()); cp.textContent = "Copied"; } catch (e) { cp.textContent = "Select the text above"; } };
 }
 $("ga").onclick = () => { ga = !ga; render(); refreshSheet(); };
 $("navLeague").onclick = () => openSheet("league");
+$("navFamily").onclick = () => window.Leagues && Leagues.open("family");
 $("navStats").onclick = () => openSheet("stats");
 $("navMenu").onclick = () => openSheet("menu");
 

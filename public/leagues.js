@@ -205,6 +205,11 @@
 .lg-fam-snip:hover{border-color:var(--hi,#ff6a2b)}
 .lg-fam-snip b{font-weight:800}
 .lg-fam-snip span{color:var(--soft,#4d6359);font-size:13px}
+.lg-navfam{position:relative}
+.lg-navbadge{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--hi,#ff6a2b);color:#fff;font:800 10px/1 Figtree,sans-serif;margin-left:4px}
+.lg-navdot{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--hi,#ff6a2b);box-shadow:0 0 0 2px var(--panel,#fff)}
+.ib .lg-navbadge{position:absolute;top:-5px;right:-5px;margin:0;box-shadow:0 0 0 2px var(--panel,#fff)}
+@media(min-width:860px){.ib .lg-navbadge{position:static;margin-left:2px;box-shadow:none}}
 @media(min-width:860px){.lg-sheet{align-items:center}.lg-in{border-radius:20px;max-height:86vh}.lg-grab{display:none}}
 `;
     document.head.appendChild(st);
@@ -238,6 +243,29 @@
     renderSheet();
   }
 
+  function syncNavBadge() {
+    const btn = document.getElementById("navFamily");
+    if (!btn) return;
+    btn.classList.add("lg-navfam");
+    btn.querySelectorAll(".lg-navbadge,.lg-navdot").forEach(el => el.remove());
+    const count = allLeagues ? allLeagues.length : myLeagues.length;
+    if (count > 0) {
+      const sp = document.createElement("span");
+      sp.className = "lg-navbadge";
+      sp.textContent = String(count);
+      btn.appendChild(sp);
+    } else {
+      let seen = false;
+      try { seen = !!localStorage.getItem("craic-fam-seen"); } catch (e) { }
+      if (!seen) {
+        const dot = document.createElement("span");
+        dot.className = "lg-navdot";
+        dot.setAttribute("aria-hidden", "true");
+        btn.appendChild(dot);
+      }
+    }
+  }
+
   async function loadAllLeagues() {
     allLeaguesState = "loading";
     renderSheet();
@@ -247,6 +275,7 @@
       myLeagues = allLeagues.filter(l => l.game === cfg.game);
       allLeaguesState = "ok";
     } catch (e) { allLeaguesState = "error"; }
+    syncNavBadge();
     renderSheet();
     cfg.onUpdate();
   }
@@ -400,7 +429,7 @@
     if (allLeaguesState === "error") return h + `<p class="lg-soft">Couldn't load your leagues just now. Try again in a minute.</p>`;
     const list = allLeagues || [];
     if (!list.length) {
-      return h + `<div class="lg-card"><b>Play with family or friends</b><p class="lg-soft" style="margin:4px 0 0;font-size:14px">Set a sprint (e.g. 10 days, best 8 count), invite your group on WhatsApp, and track live daily scores together. Every completed game counts.</p></div>`;
+      return h + `<div class="lg-card"><b>Family &amp; Friends Leagues</b><p class="lg-soft" style="margin:4px 0 0;font-size:14px">Set a sprint (e.g. 10 days, best 8 count), invite your group on WhatsApp, and track live daily scores together. Every completed game counts.</p></div>`;
     }
     const here = list.filter(l => l.game === cfg.game);
     const other = list.filter(l => l.game !== cfg.game);
@@ -779,6 +808,10 @@
   function open(sec, opts) {
     const el = ensureSheetEl();
     section = sec || "county";
+    if (section === "family") {
+      try { localStorage.setItem("craic-fam-seen", "1"); } catch (e) { }
+      syncNavBadge();
+    }
     if (opts && opts.view) famView = opts.view;
     else if (section === "family" && !opts) famView = "list";
     formErr = "";
@@ -896,7 +929,9 @@
     const todaySc = cfg.getTodayScore && cfg.getTodayScore();
     if (todaySc) await pushScore(todaySc);
     else await refreshAccolades();
+    syncNavBadge();
     loadCounty();
+    loadAllLeagues();
     checkUrlInvite();
     setInterval(() => { if (sheetOpen && section === "county") loadCounty(); }, 60000);
   }

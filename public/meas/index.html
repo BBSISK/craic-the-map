@@ -127,7 +127,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:
     <div class="meta">
       <div class="rounds" id="rounds" aria-label="Round progress"></div>
       <button class="chip" id="navToday">Today</button>
-      <button class="chip" id="navLeague">🏆 League</button>
+      <button class="chip" id="navLeague">🏆 County</button>
+      <button class="chip" id="navFamily">👥 Family</button>
       <button class="chip" id="navPractice">Practice</button>
       <button class="chip" id="navHow">How to play</button>
     </div>
@@ -360,13 +361,14 @@ function renderEnd(){
     h+=window.Leagues?Leagues.endCardHTML({score:t,base:baseOf(st)}):"";
     h+=`<div class="share">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a><button class="btn alt" id="copy">Copy</button></div>
     ${s?`<p class="foot">Played ${s.played} · best ${s.best} · streak ${s.streak} day${s.streak===1?"":"s"}</p>`:""}
-    <div class="end" style="margin-top:10px"><button class="chip" id="toLeague">🏆 Leagues</button><button class="chip" id="toPractice">Practice round</button>${window.Suite?Suite.chipHTML():""}<a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/focal/">🗣️ Cúpla Focal</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/spot/">⚽ Spot the Ball</a></div>
+    <div class="end" style="margin-top:10px"><button class="chip" id="toLeague">🏆 County</button><button class="chip" id="toFamily">👥 Family</button><button class="chip" id="toPractice">Practice round</button>${window.Suite?Suite.chipHTML():""}<a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/focal/">🗣️ Cúpla Focal</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/spot/">⚽ Spot the Ball</a></div>
     <p class="foot">New numbers at midnight. Every answer links to its source.</p>`;
   }else h+=`<div class="end" style="margin-top:12px"><button class="btn" id="toPractice">Another practice round</button><button class="chip" id="toToday">Back to today</button></div>`;
   h+=`</section>`;
   $("main").innerHTML=h;$("bar").innerHTML="";$("bar").hidden=true;
   if(window.Leagues)Leagues.bindEndCard($("main"));
   const lg=$("toLeague");if(lg&&window.Leagues)lg.onclick=()=>Leagues.open("county");
+  const fm=$("toFamily");if(fm&&window.Leagues)fm.onclick=()=>Leagues.open("family");
   const c=$("copy");if(c)c.onclick=()=>{try{navigator.clipboard.writeText(shareText()).then(()=>{c.textContent="Copied ✓";},()=>{c.textContent="Select the text above";});}catch(e){c.textContent="Select the text above";}};
   const p=$("toPractice");if(p)p.onclick=startPractice;
   const td=$("toToday");if(td)td.onclick=startDaily;
@@ -387,6 +389,7 @@ $("sheetX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")c
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
 $("navHow").onclick=()=>openSheet(howHTML());
 $("navLeague").onclick=()=>window.Leagues&&Leagues.open("county");
+$("navFamily").onclick=()=>window.Leagues&&Leagues.open("family");
 $("navToday").onclick=startDaily;
 $("navPractice").onclick=startPractice;
 if(!store.seenHow){store.seenHow=1;save();setTimeout(()=>openSheet(howHTML()),300);}

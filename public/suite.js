@@ -130,9 +130,9 @@ a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radi
   }
   function close() { const ov = document.getElementById("suiteOv"); if (ov) ov.hidden = true; }
 
-  // Wait until the game's own pop-up (for example Craic's county picker) is closed.
+  // Wait until the game's own pop-up (for example the league sheet or county picker) is closed.
   function whenFree(fn, tries) {
-    const busy = Array.from(document.querySelectorAll("#sheet")).some(el => !el.hidden);
+    const busy = Array.from(document.querySelectorAll("#sheet, #lgSheet")).some(el => !el.hidden);
     if (busy && (tries || 0) < 600) return setTimeout(() => whenFree(fn, (tries || 0) + 1), 1000);
     fn();
   }

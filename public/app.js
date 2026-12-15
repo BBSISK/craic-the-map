@@ -11,13 +11,9 @@ const BONUS = window.BONUS_RAW.map(([en, lat, lon, county, ga, fact, ety]) => ({
 const CAT = { city: "City", town: "Town", lake: "Lake", history: "Historic site", nature: "Landscape", sport: "GAA ground", lighthouse: "Lighthouse", services: "Motorway services", bonus: "Bonus round" };
 const CATS_PL = { all: "Everything", city: "Cities", town: "Towns", lake: "Lakes", history: "Historic sites", nature: "Landscapes", sport: "GAA grounds", lighthouse: "Lighthouses", services: "Motorway services" };
 const PROV = { Leinster: ["Carlow", "Dublin", "Kildare", "Kilkenny", "Laois", "Longford", "Louth", "Meath", "Offaly", "Westmeath", "Wexford", "Wicklow"], Munster: ["Clare", "Cork", "Kerry", "Limerick", "Tipperary", "Waterford"], Connacht: ["Galway", "Leitrim", "Mayo", "Roscommon", "Sligo"], Ulster: ["Antrim", "Armagh", "Cavan", "Donegal", "Down", "Fermanagh", "Londonderry", "Monaghan", "Tyrone"] };
-const ALL_COUNTIES = Object.values(PROV).flat();
 const cName = c => c === "Londonderry" ? "Derry" : c;
-/* GAA county colours: [main, second] */
-const COLOURS = { Antrim: ["#f6c400", "#ffffff"], Armagh: ["#f47b20", "#ffffff"], Carlow: ["#d0102b", "#0a7d3b"], Cavan: ["#1f5aa6", "#ffffff"], Clare: ["#f6c400", "#1f5aa6"], Cork: ["#d0102b", "#ffffff"], Londonderry: ["#d0102b", "#ffffff"], Donegal: ["#0a7d3b", "#f6c400"], Down: ["#d0102b", "#111111"], Dublin: ["#6cace4", "#0b2a5b"], Fermanagh: ["#0a7d3b", "#ffffff"], Galway: ["#7a1f3d", "#ffffff"], Kerry: ["#0a7d3b", "#f6c400"], Kildare: ["#ffffff", "#ffffff"], Kilkenny: ["#111111", "#f6a800"], Laois: ["#1f5aa6", "#ffffff"], Leitrim: ["#0a7d3b", "#f6c400"], Limerick: ["#0a7d3b", "#ffffff"], Longford: ["#1f5aa6", "#f6c400"], Louth: ["#d0102b", "#ffffff"], Mayo: ["#0a7d3b", "#d0102b"], Meath: ["#0a7d3b", "#f6c400"], Monaghan: ["#ffffff", "#1f5aa6"], Offaly: ["#0a7d3b", "#f6c400"], Roscommon: ["#f2dd6e", "#1f5aa6"], Sligo: ["#111111", "#ffffff"], Tipperary: ["#1f5aa6", "#f6c400"], Tyrone: ["#ffffff", "#d0102b"], Waterford: ["#ffffff", "#1f5aa6"], Westmeath: ["#7a1f3d", "#ffffff"], Wexford: ["#5b2a86", "#f6c400"], Wicklow: ["#1f5aa6", "#f6c400"] };
 const DAILY_W = [1, 1, 2, 3, 3];
 const K = 100;
-const THRESHOLD = 550; // a five-round score over 55% counts for the county league
 const GAME_URL = location.origin;
 const IRL = [[-10.7, 51.38], [-5.4, 55.45]];
 const TILES = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg";
@@ -28,8 +24,6 @@ const pad = n => String(n).padStart(2, "0");
 function dayKey(off) { const d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function dayNoOf(key) { const [y, m, d] = key.split("-").map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(2026, 11, 1)) / 864e5) + 1; }
 const TODAY = dayKey(0), YEST = dayKey(-1), dayNo = dayNoOf(TODAY);
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const shortDate = k => { const [, m, d] = k.split("-").map(Number); return d + " " + MONTHS[m - 1]; };
 
 /* ---------- local store ---------- */
 const LS = "craicthemap.v2";
@@ -44,16 +38,23 @@ function inPoly(lon, lat, g) { const polys = g.type === "Polygon" ? [g.coordinat
 let COUNTIES = null;
 function countyAt(lon, lat) { if (!COUNTIES) return null; const f = COUNTIES.features.find(c => inPoly(lon, lat, c.geometry)); return f ? f.properties : null; }
 const provOf = c => Object.keys(PROV).find(p => PROV[p].includes(c));
+const HINT_MULT = [1, 0.75, 0.5]; // main rounds: no hint, Province (-25%), County (-50%)
+const BONUS_MAX = [1.5, 1.2, 0.8]; // bonus round ceiling: no hint (x1.5), Province (x1.2), County (x0.8)
 const closeness = km => km <= 5 ? 100 : Math.round(100 * Math.exp(-(km - 5) / K)); // full marks within 5 km, then decay from that edge
-function score(km, guessC, place) {
+function score(km, guessC, place, hints) {
+  const h = hints || 0;
   let s = closeness(km), bonus = "";
   if (guessC) {
-    if (guessC.n === place.county && s < 80) { const f = Math.max(s, 30); if (f > s) { bonus = "county"; s = Math.min(80, f); } }
-    else if (guessC.p === provOf(place.county) && s < 10) { bonus = "province"; s = 10; }
+    if (h < 2 && guessC.n === place.county && s < 80) { const f = Math.max(s, 30); if (f > s) { bonus = "county"; s = Math.min(80, f); } }
+    else if (h < 1 && guessC.p === provOf(place.county) && s < 10) { bonus = "province"; s = 10; }
   }
+  s = Math.round(s * HINT_MULT[h]);
   return { s, bonus };
 }
-const multFor = s => Math.round((0.5 + s / 100) * 100) / 100; // bonus round: x0.5 (way off) to x1.5 (spot on); break-even about 75 km
+const multFor = (s, hints) => {
+  const mx = BONUS_MAX[hints || 0];
+  return Math.round((0.5 + (mx - 0.5) * (s / 100)) * 100) / 100;
+}; // bonus: x0.5..x1.5 (no hint), x0.5..x1.2 (Province), x0.5..x0.8 (County)
 
 /* ---------- game selection ---------- */
 /* Daily games come from schedule.js, which stops a place coming back for at least SCHEDULE.window days. */
@@ -70,9 +71,10 @@ const catCount = c => PLACES.filter(p => c === "all" || p.cat === c).length;
 
 /* ---------- state ---------- */
 let st, ga = false;
-function newDaily() { st = { mode: "daily", game: pickDaily(dayNo), bonusPlace: pickBonus(dayNo), w: DAILY_W.slice(), round: 0, guesses: [], pending: null, revealed: false, phase: "play" }; }
-function newPractice(cat) { const g = pickPractice(cat); st = { mode: "practice", cat, game: g, w: g.map(() => 1), round: 0, guesses: [], pending: null, revealed: false, phase: "play" }; }
+function newDaily() { st = { mode: "daily", game: pickDaily(dayNo), bonusPlace: pickBonus(dayNo), w: DAILY_W.slice(), round: 0, guesses: [], hints: [], pending: null, revealed: false, phase: "play" }; }
+function newPractice(cat) { const g = pickPractice(cat); st = { mode: "practice", cat, game: g, w: g.map(() => 1), round: 0, guesses: [], hints: [], pending: null, revealed: false, phase: "play" }; }
 const inBonus = () => st.round === 5;
+const roundHints = r => (st.hints && st.hints[r == null ? st.round : r]) || 0;
 const baseScore = () => st.guesses.slice(0, 5).reduce((a, g) => a + (g ? g.pts : 0), 0);
 const mult = () => (st.guesses[5] && st.guesses[5].mult) || 1;
 const total = () => Math.min(1500, Math.round(baseScore() * mult()));
@@ -116,7 +118,8 @@ function addCounties() {
   map.addSource("counties", { type: "geojson", data: COUNTIES });
   map.addSource("lines", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({ id: "cfill", type: "fill", source: "counties", paint: { "fill-color": "#86b85a", "fill-opacity": tileErrors >= 6 ? 0.9 : 0 } });
-  map.addLayer({ id: "ctarget", type: "fill", source: "counties", filter: ["==", ["get", "n"], ""], paint: { "fill-color": "#ffd166", "fill-opacity": 0.32 } });
+  map.addLayer({ id: "ctarget", type: "fill", source: "counties", filter: ["==", ["get", "n"], ""], paint: { "fill-color": "#ffd166", "fill-opacity": 0.34 } });
+  map.addLayer({ id: "ctargetline", type: "line", source: "counties", filter: ["==", ["get", "n"], ""], paint: { "line-color": "#ffd166", "line-width": 2.2, "line-opacity": 0.9 } });
   map.addLayer({ id: "cline", type: "line", source: "counties", paint: { "line-color": "#ffffff", "line-opacity": 0.4, "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.5, 9, 1.4] } });
   map.addLayer({ id: "glines", type: "line", source: "lines", layout: { "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 2.5, "line-dasharray": [1.5, 1.5] } });
 }
@@ -139,8 +142,25 @@ function drawMarks() {
   if (!st.revealed && st.pending && !all) markers.push(new maplibregl.Marker({ element: pinEl(""), anchor: "bottom" }).setLngLat([st.pending.lon, st.pending.lat]).addTo(map));
   if (mapReady && map.getSource("lines")) {
     map.getSource("lines").setData({ type: "FeatureCollection", features: list.filter(x => x.gs).map(({ gs, p }) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[gs.lon, gs.lat], [p.lon, p.lat]] } })) });
-    map.setFilter("ctarget", ["==", ["get", "n"], st.revealed && !all ? st.game[st.round].county : ""]);
+    let flt = ["==", ["get", "n"], ""];
+    if (!all && st.game[st.round]) {
+      const cur = st.game[st.round], h = roundHints();
+      if (st.revealed || h >= 2) flt = ["==", ["get", "n"], cur.county];
+      else if (h === 1) flt = ["==", ["get", "p"], provOf(cur.county)];
+    }
+    map.setFilter("ctarget", flt);
+    if (map.getLayer("ctargetline")) map.setFilter("ctargetline", flt);
   }
+}
+function featurePoints(pred) {
+  if (!COUNTIES) return [];
+  const pts = [];
+  for (const f of COUNTIES.features) {
+    if (!pred(f.properties)) continue;
+    const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    for (const poly of polys) for (const pt of poly[0]) pts.push(pt);
+  }
+  return pts;
 }
 let lastFit = null; // the guess and the answer, so the view can follow the layout as the panel changes
 function fitTo(points, maxZoom, duration) {
@@ -158,7 +178,7 @@ function resetView() { if (map) requestAnimationFrame(() => { map.resize(); if (
 let touched = false; // until the player moves the map, keep the whole island in view as the layout settles
 new ResizeObserver(() => {
   if (touched || !st || st.phase !== "play") return;
-  if (!st.revealed) resetView(); else if (lastFit) fitTo(lastFit.points, lastFit.maxZoom, 300);
+  if (lastFit) fitTo(lastFit.points, lastFit.maxZoom, 300); else if (!st.revealed) resetView();
 }).observe($("map"));
 $("map").addEventListener("pointerdown", () => { touched = true; }, { passive: true });
 
@@ -168,11 +188,22 @@ function tap(lon, lat) {
   if (!st || st.revealed || st.phase !== "play") return;
   st.pending = { lon, lat }; drawMarks(); render();
 }
+function useHint() {
+  if (!st || st.revealed || st.phase !== "play") return;
+  const h = roundHints();
+  if (h >= 2) return;
+  st.hints = st.hints || [];
+  st.hints[st.round] = h + 1;
+  render(); drawMarks();
+  const p = st.game[st.round];
+  const pts = featurePoints(pr => h + 1 === 1 ? pr.p === provOf(p.county) : pr.n === p.county);
+  if (pts.length) fitTo(pts, h + 1 === 1 ? 7.4 : 8.6, 550);
+}
 function lockIn() {
   if (!st.pending) return;
-  const p = st.game[st.round], g = st.pending, km = hav(g.lat, g.lon, p.lat, p.lon);
-  if (inBonus()) { const s = closeness(km); st.guesses[5] = { lon: g.lon, lat: g.lat, km, s, mult: multFor(s), pts: 0 }; }
-  else { const { s, bonus } = score(km, countyAt(g.lon, g.lat), p); st.guesses[st.round] = { lon: g.lon, lat: g.lat, km, s, pts: s * st.w[st.round], bonus }; }
+  const p = st.game[st.round], g = st.pending, km = hav(g.lat, g.lon, p.lat, p.lon), h = roundHints();
+  if (inBonus()) { const s = closeness(km); st.guesses[5] = { lon: g.lon, lat: g.lat, km, s, mult: multFor(s, h), pts: 0, hints: h }; }
+  else { const { s, bonus } = score(km, countyAt(g.lon, g.lat), p, h); st.guesses[st.round] = { lon: g.lon, lat: g.lat, km, s, pts: s * st.w[st.round], bonus, hints: h }; }
   st.revealed = true; st.pending = null; touched = false; render(); drawMarks();
   fitTo([[g.lon, g.lat], [p.lon, p.lat]], 10);
 }
@@ -189,12 +220,10 @@ function finish() {
   if (st.mode !== "daily") return;
   store.hist[TODAY] = total(); store.base[TODAY] = baseScore(); store.daily = { date: TODAY, st };
   save();
-  api("/api/play", { id: pid(), day: TODAY, base: Math.max(0, Math.min(1000, Math.round(baseScore()))), county: store.county || "" }).catch(() => { });
-  pushScore();
-  if (!store.county && baseScore() > THRESHOLD) setTimeout(() => openSheet("league"), 1200);
+  if (window.Leagues) Leagues.submitScore({ score: total(), base: baseScore() }, { promptCounty: true });
 }
 function goToday() {
-  if (store.daily && store.daily.date === TODAY && store.daily.st) { st = store.daily.st; if (!st.phase) st.phase = "final"; }
+  if (store.daily && store.daily.date === TODAY && store.daily.st) { st = store.daily.st; st.hints = st.hints || []; if (!st.phase) st.phase = "final"; }
   else if (!st || st.mode !== "daily") newDaily();
   closeSheet(); render(); drawMarks();
   if (st.phase === "final") fitTo(st.guesses.flatMap((g, i) => g && st.game[i] ? [[g.lon, g.lat], [st.game[i].lon, st.game[i].lat]] : []), 8); else resetView();
@@ -208,82 +237,22 @@ function streaks() {
   return { cur, best, played: days.length, avg: days.length ? Math.round(days.reduce((a, k) => a + store.hist[k], 0) / days.length) : 0, top: days.length ? Math.max(...days.map(k => store.hist[k])) : 0 };
 }
 
-/* ---------- league (server API) ---------- */
-let league = null, leagueState = "loading", leagueTab = "wtd", geoMsg = "", geoGuess = null;
-function pid() {
-  if (!store.pid) { store.pid = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)); save(); }
-  return store.pid;
-}
-async function api(path, body) {
-  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j;
-}
-async function loadLeague() {
-  const t = setTimeout(() => { if (leagueState === "loading") { leagueState = "slow"; refreshSheet(); } }, 10000);
-  try { league = await api("/api/league?day=" + TODAY); leagueState = "ok"; } catch (e) { if (!league) leagueState = "error"; }
-  clearTimeout(t); refreshSheet();
-}
-async function initLeague() {
-  try {
-    const p = await api("/api/player/" + pid());
-    if (p.county) { store.county = p.county; store.countyLocked = !!p.locked; save(); }
-    else if (store.county) { store.countyLocked = false; save(); await api("/api/player", { id: pid(), county: store.county }); }
-    if (store.county && (TODAY in store.hist)) await pushScore();
-  } catch (e) { }
-  render(); loadLeague();
-}
-let writing = Promise.resolve();
-function pushScore() {
-  if (!store.county || !(TODAY in store.hist)) return writing;
-  const sc = Math.max(0, Math.min(1500, Math.round(store.hist[TODAY])));
-  const base = Math.max(0, Math.min(1000, Math.round(store.base[TODAY] != null ? store.base[TODAY] : Math.min(1000, sc))));
-  writing = writing.then(async () => {
-    try {
-      await api("/api/player", { id: pid(), county: store.county });
-      const r = await api("/api/score", { id: pid(), day: TODAY, score: sc, base });
-      if (r.counted) store.countyLocked = true;
-      save(); loadLeague(); render();
-    } catch (e) { }
-  });
-  return writing;
-}
-function setCounty(c) {
-  if (store.countyLocked) return;
-  store.county = c; save();
-  writing = writing.then(async () => {
-    try { const r = await api("/api/player", { id: pid(), county: c }); if (r.locked && r.county !== c) { store.county = r.county; store.countyLocked = true; save(); refreshSheet(); render(); } } catch (e) { }
-  });
-  if (TODAY in store.hist) pushScore();
-  refreshSheet(); render(); $("sheetBody").parentElement.scrollTop = 0;
-}
-function useLocation() {
-  if (!navigator.geolocation) { geoMsg = "Your browser can't share its location. Pick from the list instead."; refreshSheet(); return; }
-  geoMsg = "Finding you…"; refreshSheet();
-  navigator.geolocation.getCurrentPosition(pos => {
-    const c = countyAt(pos.coords.longitude, pos.coords.latitude);
-    if (c && ALL_COUNTIES.includes(c.n)) { geoGuess = c.n; geoMsg = `Looks like you're in Co. ${cName(c.n)}. Tap it below to confirm, or pick another county.`; }
-    else geoMsg = "You don't seem to be in Ireland right now. Pick your county from the list.";
-    refreshSheet();
-  }, () => { geoMsg = "Location wasn't shared. Pick your county from the list."; refreshSheet(); }, { timeout: 10000, maximumAge: 600000 });
-}
-
 /* ---------- sheets ---------- */
 let sheet = null;
-function openSheet(k) { sheet = k; $("sheet").hidden = false; refreshSheet(); $("sheetBody").parentElement.scrollTop = 0; if (k === "league") loadLeague(); }
+function openSheet(k) {
+  if (k === "league" && window.Leagues) { closeSheet(); Leagues.open("county"); return; }
+  sheet = k; $("sheet").hidden = false; refreshSheet(); $("sheetBody").parentElement.scrollTop = 0;
+}
 function closeSheet() { sheet = null; $("sheet").hidden = true; }
 $("sheetX").onclick = closeSheet;
 $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet) closeSheet(); });
 function refreshSheet() {
   if (!sheet) return; const b = $("sheetBody");
-  b.innerHTML = ({ stats: statsHTML, yest: yestHTML, practice: practiceHTML, league: leagueHTML, menu: menuHTML, how: howHTML })[sheet]();
+  b.innerHTML = ({ stats: statsHTML, yest: yestHTML, practice: practiceHTML, menu: menuHTML, how: howHTML })[sheet]();
   b.querySelectorAll("[data-cat]").forEach(el => el.onclick = () => startPractice(el.dataset.cat));
-  b.querySelectorAll("[data-county]").forEach(el => el.onclick = () => setCounty(el.dataset.county));
-  b.querySelectorAll("[data-tab]").forEach(el => el.onclick = () => { leagueTab = el.dataset.tab; refreshSheet(); });
   b.querySelectorAll("[data-today]").forEach(el => el.onclick = goToday);
   b.querySelectorAll("[data-open]").forEach(el => el.onclick = () => openSheet(el.dataset.open));
-  const g = b.querySelector("#geo"); if (g) g.onclick = useLocation;
-  const ch = b.querySelector("#chg"); if (ch) ch.onclick = () => { store.county = null; save(); refreshSheet(); };
 }
 function statsHTML() {
   const s = streaks(), last = []; for (let i = 13; i >= 0; i--) { const k = dayKey(-i); last.push({ k, v: store.hist[k] }); }
@@ -296,7 +265,7 @@ function learnList(game, guesses) {
   return `<ul class="learn">${game.map((p, i) => {
     if (!p) return ""; const g = guesses && guesses[i], b = i === 5;
     const right = g ? (b ? "×" + g.mult.toFixed(2) : g.pts + " pts") : "Co. " + esc(cName(p.county));
-    return `<li><span class="i${b ? " b" : ""}">${b ? "B" : i + 1}</span><span><b>${esc(nm(p))}</b> · <i>${esc(alt(p))}</i></span><span class="r">${right}</span><span class="d">${g ? `${Math.round(g.km)} km off · ` : ""}Co. ${esc(cName(p.county))}. ${esc(p.ety)}</span><span class="d">${esc(p.fact)}</span></li>`;
+    return `<li><span class="i${b ? " b" : ""}">${b ? "B" : i + 1}</span><span><b>${esc(nm(p))}</b> · <i>${esc(alt(p))}</i></span><span class="r">${right}</span><span class="d">${g ? `${Math.round(g.km)} km off${g.hints ? ` · ${g.hints} hint${g.hints > 1 ? "s" : ""}` : ""} · ` : ""}Co. ${esc(cName(p.county))}. ${esc(p.ety)}</span><span class="d">${esc(p.fact)}</span></li>`;
   }).join("")}</ul>`;
 }
 function yestHTML() {
@@ -310,41 +279,7 @@ function menuHTML() {
   return `<h2>More</h2><div class="menu">${st && st.mode !== "daily" ? `<button class="btn alt" data-today>Back to today's game</button>` : ""}<button class="btn ghost" data-open="practice">Practice by category</button><button class="btn ghost" data-open="yest">Yesterday's answers</button><button class="btn ghost" data-open="how">How to play</button><a class="btn ghost" href="/spot/">⚽ Spot the Ball (new game)</a><a class="btn ghost" href="/focal/">🗣️ Cúpla Focal (new word game)</a><a class="btn ghost" href="/gander/">👀 Have a Gander (new landmark game)</a><a class="btn ghost" href="/meas/">📏 Meas (new numbers game)</a></div><p class="foot">Satellite imagery: Sentinel-2 cloudless by EOX (contains modified Copernicus Sentinel data). Irish names from the Placenames Database of Ireland, logainm.ie.</p>`;
 }
 function howHTML() {
-  return `<h2>How to play</h2><p>Each day there are five Irish places, from easy (cities) to hard (old forts and lakes). Find each one on the satellite map, tap to drop your pin, then press <b>Sin é</b> (that's it).</p><h3>Scoring</h3><p>Closer is better: within 5 km scores 100, 10 km about 95, 50 km about 64. Landing in the right county is worth at least 30. Rounds 3 to 5 count double and triple, for 1,000 in total.</p><h3>Bonus round</h3><p>After round 5 you can take on one very hard place. Your whole score is on the line and gets multiplied by how close you get: up to ×1.5 for a bullseye, ×1.0 at about 75 km, and down to ×0.5 if you're way off. It's optional, so only gamble if you're feeling lucky.</p><h3>County league</h3><p>Pick the county you play for. A daily game counts for your county when you score over 550 in the five main rounds. Your county's score is the average of its counted games, so a small county can beat Dublin.</p>`;
-}
-function rangeLabel(r) { if (!r) return ""; return r[0] === r[1] ? shortDate(r[0]) : `${shortDate(r[0])} to ${shortDate(r[1])}`; }
-function leagueHTML() {
-  let h = `<h2>County league</h2>`;
-  if (!store.county) {
-    h += `<p class="fact">Pick the county you play for. It can be where you live or where you're from. You can change it until your first counted score, then it's locked for the season.</p><button class="chip" id="geo">📍 Use my location</button>${geoMsg ? `<div class="note">${esc(geoMsg)}</div>` : ""}${pickerHTML()}`;
-    return h;
-  }
-  const TABS = { today: "Today", wtd: "Week", mtd: "Month", m3: "3 months" };
-  h += `<div class="seg" role="tablist">${Object.entries(TABS).map(([k, v]) => `<button role="tab" data-tab="${k}" aria-pressed="${leagueTab === k}">${v}</button>`).join("")}</div>`;
-  if (leagueState === "loading" || leagueState === "slow") return h + `<p class="fact">${leagueState === "slow" ? "The league is waking up. This can take half a minute on the first visit." : "Loading the league…"}</p>`;
-  if (leagueState === "error" || !league) return h + `<p class="fact">The league couldn't be loaded just now. Try again in a minute.</p>`;
-  const rows = (league.tables && league.tables[leagueTab]) || [];
-  h += `<p class="range">${rangeLabel(league.ranges && league.ranges[leagueTab])} · average score per counted game</p>`;
-  const have = new Map(rows.map(r => [r.c, r]));
-  const ranked = rows.slice().sort((a, b) => b.avg - a.avg);
-  const rest = ALL_COUNTIES.filter(c => !have.has(c)).sort((a, b) => cName(a).localeCompare(cName(b)));
-  const top = ranked.length ? ranked[0].avg : 1, low = ranked.length ? Math.max(0, ranked[ranked.length - 1].avg - 120) : 0;
-  const myRank = ranked.findIndex(r => r.c === store.county), mine = have.get(store.county);
-  h += `<div class="mine"><div style="flex:1"><div class="fact" style="margin:0">You play for</div><b style="font-size:18px">Co. ${esc(cName(store.county))}</b>${store.countyLocked ? "" : ` <button class="chip" id="chg" style="min-height:32px;padding:2px 10px;margin-left:4px">Change</button>`}</div><div class="big" style="text-align:right">${mine ? `${ordinal(myRank + 1)}<small> of ${ranked.length}</small>` : `<small>No scores yet</small>`}</div></div>`;
-  if (!ranked.length) h += `<p class="fact">No counted scores ${leagueTab === "today" ? "yet today" : "in this period yet"}. Score over 550 in today's game to get your county on the board.</p>`;
-  h += `<ol class="lt">` + ranked.map((r, i) => barRow(r.c, i + 1, r, top, low)).join("") + rest.map(c => barRow(c, "", null, top, low)).join("") + `</ol>`;
-  if (!(TODAY in store.hist)) h += `<div class="sticky"><button class="btn wide" data-today>Play today's game</button></div>`;
-  h += `<p class="foot">A game counts for your county when you score over 550 in the five main rounds. The bonus round can lift a score to 1,500. November figures are sample data for testing.</p>`;
-  return h;
-}
-function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
-function barRow(c, rank, r, top, low) {
-  const [c1, c2] = COLOURS[c] || ["#888", "#ccc"];
-  const w = r ? Math.max(6, Math.round(100 * (r.avg - low) / Math.max(1, top - low))) : 100;
-  return `<li class="${c === store.county ? "me" : ""}"><span class="rk">${rank}</span><span class="nm">${esc(cName(c))}${r ? `<span>${r.players} player${r.players === 1 ? "" : "s"}</span>` : ""}</span><span class="v">${r ? fmt(r.avg) : "–"}</span><span class="bar${r ? "" : " none"}" style="--c1:${c1};--c2:${c2};width:${w}%" aria-hidden="true"></span></li>`;
-}
-function pickerHTML() {
-  return Object.entries(PROV).map(([p, cs]) => `<h3>${p}</h3><div class="prov">${cs.map(c => `<button class="chip" data-county="${c}" aria-pressed="${store.county === c || (!store.county && geoGuess === c)}" ${store.countyLocked ? "disabled" : ""}>${esc(cName(c))}</button>`).join("")}</div>`).join("");
+  return `<h2>How to play</h2><p>Each day there are five Irish places, from easy (cities) to hard (old forts and lakes). Find each one on the satellite map, tap to drop your pin, then press <b>Sin é</b> (that's it).</p><h3>Scoring</h3><p>Closer is better: within 5 km scores 100, 10 km about 95, 50 km about 64. Landing in the right county is worth at least 30. Rounds 3 to 5 count double and triple, for 1,000 in total.</p><h3>Hints</h3><p>Stuck? Use up to two hints on any round to narrow it down on the map: <b>Province</b> first (−25% on that round), then <b>County</b> (−50% in total).</p><h3>Bonus round</h3><p>After round 5 you can take on one very hard place. Your whole score is on the line and gets multiplied by how close you get: up to ×1.5 for a bullseye, ×1.0 at about 75 km, and down to ×0.5 if you're way off. Hints are harsher here: <b>Province</b> caps the multiplier at ×1.2, and <b>County</b> caps it at ×0.8 (damage control only).</p><h3>County &amp; family leagues</h3><p>Pick the county you play for — daily games over 550 in the main rounds count for your county. You can also create private family leagues with sprint periods and WhatsApp invites under <b>League → Family</b>.</p>`;
 }
 
 /* ---------- render ---------- */
@@ -353,10 +288,11 @@ function verdict(t) { return t >= 900 ? "Savage. You know every boreen." : t >= 
 const bonusDelta = () => total() - baseScore();
 const signed = n => (n >= 0 ? "+" : "−") + fmt(Math.abs(n));
 function shareText() {
-  // three lines only: an emoji per round (bonus last), the score, the link
+  // three lines only: an emoji per round (bonus last), the score (+ optional #1 county/Ireland tag), the link
   const b = st.guesses[5];
   const row = st.guesses.slice(0, 5).map(g => emo(g.s)).join("") + (b ? " " + emo(b.s) : "");
-  return [row, `🏆 ${fmt(total())}/${b ? "1,500" : "1,000"}`, GAME_URL].join("\n");
+  const tag = window.Leagues ? Leagues.shareTag() : "";
+  return [row, `🏆 ${fmt(total())}/${b ? "1,500" : "1,000"}${tag ? " · " + tag : ""}`, GAME_URL].join("\n");
 }
 // wa.me mangles emoji on its redirect, so go straight to the app on phones and to api.whatsapp.com elsewhere
 const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -372,8 +308,12 @@ function info(p) {
 }
 function clueHTML() {
   if (st.phase !== "play") return "";
-  const p = st.game[st.round], b = inBonus();
-  return `<div class="cluecard drop"><div class="num${b ? " b" : ""}">${b ? "<div><small>BONUS</small>🎲</div>" : `<div><small>Q</small>${st.round + 1}</div>`}</div><div style="flex:1"><div class="name">${esc(nm(p))}</div><div class="sub"><span class="tag${b ? " b" : ""}">${CAT[p.cat]}</span>${b ? "×0.5 to ×1.5" : `<span class="stars" aria-label="Difficulty ${p.lvl} of 5">${stars(p.lvl)}</span> · up to ${100 * st.w[st.round]}`}</div></div><div class="pips" aria-hidden="true">${pipsHTML()}</div></div>`;
+  const p = st.game[st.round], b = inBonus(), h = roundHints();
+  const hintTag = !st.revealed && h > 0
+    ? `<span class="tag h">💡 ${h === 1 ? esc(provOf(p.county)) : `Co. ${esc(cName(p.county))}`}</span>`
+    : "";
+  const maxHere = Math.round(100 * st.w[st.round] * HINT_MULT[h]);
+  return `<div class="cluecard drop"><div class="num${b ? " b" : ""}">${b ? "<div><small>BONUS</small>🎲</div>" : `<div><small>Q</small>${st.round + 1}</div>`}</div><div style="flex:1"><div class="name">${esc(nm(p))}</div><div class="sub"><span class="tag${b ? " b" : ""}">${CAT[p.cat]}</span>${hintTag}${b ? `×0.5 to ×${BONUS_MAX[h].toFixed(1)}` : `<span class="stars" aria-label="Difficulty ${p.lvl} of 5">${stars(p.lvl)}</span> · up to ${maxHere}`}</div></div><div class="pips" aria-hidden="true">${pipsHTML()}</div></div>`;
 }
 function scoreLine() {
   return `<div class="score">${fmt(st.round === 5 ? baseScore() : baseScore())} <span>/ ${fmt(maxBase())} · ${st.mode === "daily" ? "Day " + dayNo : "Practice"}</span></div>`;
@@ -386,14 +326,22 @@ function panelHTML() {
   if (st.phase === "final") return finalHTML();
   const p = st.game[st.round], g = st.guesses[st.round];
   if (!st.revealed) {
-    return `<div class="row">${scoreLine()}<button class="btn sine" id="go" ${st.pending ? "" : "disabled"} aria-label="Sin é: lock in your guess">Sin é</button></div><p class="fact" style="font-size:13px">${st.pending ? "Happy with that? Press Sin é (that's it), or tap again to move your pin." : "Tap the map to drop your pin. Pinch or use + and − to zoom."}</p>${daily ? "" : `<p class="foot" style="margin-top:4px">Practice: ${esc(CATS_PL[st.cat])} · <a href="#" id="toToday" style="color:inherit">back to today's game</a></p>`}`;
+    const h = roundHints(), b = inBonus();
+    const hintBtn = h === 0
+      ? `<button class="hintbtn" id="hint">💡 Province <small>${b ? "max ×1.2" : "−25%"}</small></button>`
+      : h === 1
+        ? `<button class="hintbtn" id="hint">💡 County <small>${b ? "max ×0.8" : "−50%"}</small></button>`
+        : "";
+    const tip = st.pending ? "Press Sin é to lock in, or tap again to move." : (h === 2 ? `Highlighted: Co. ${esc(cName(p.county))}. Drop your pin.` : "Tap the map to drop your pin.");
+    return `<div class="row">${scoreLine()}<button class="btn sine" id="go" ${st.pending ? "" : "disabled"} aria-label="Sin é: lock in your guess">Sin é</button></div><div class="hintrow">${hintBtn}<span class="fact" style="font-size:13px">${tip}</span></div>${daily ? "" : `<p class="foot" style="margin-top:4px">Practice: ${esc(CATS_PL[st.cat])} · <a href="#" id="toToday" style="color:inherit">back to today's game</a></p>`}`;
   }
   const lastLabel = st.round < 4 ? "Next place" : (st.round === 4 && daily ? "Next" : "See my score");
   if (inBonus()) {
-    return `<div class="drop"><div class="row"><div><div class="mult"${bonusDelta() < 0 ? ' style="color:#d64545"' : ""}>×${g.mult.toFixed(2)}</div><p style="margin:2px 0 0"><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${bonusDelta() >= 0 ? "Nice gamble!" : "Ouch, that cost you."}</p></div><div style="text-align:right"><div class="pts">${fmt(total())}</div><div class="fact" style="font-weight:800;color:${bonusDelta() < 0 ? "#d64545" : "var(--good)"}">${signed(bonusDelta())} points</div></div></div><p>${esc(p.en)} is in Co. ${esc(cName(p.county))}.</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">See my score</button></div></div>`;
+    const hTxt = g.hints ? ` · ${g.hints === 1 ? "province hint (max ×1.2)" : "county hint (max ×0.8)"}` : "";
+    return `<div class="drop"><div class="row"><div><div class="mult"${bonusDelta() < 0 ? ' style="color:#d64545"' : ""}>×${g.mult.toFixed(2)}</div><p style="margin:2px 0 0"><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${bonusDelta() >= 0 ? "Nice gamble!" : "Ouch, that cost you."}${hTxt}</p></div><div style="text-align:right"><div class="pts">${fmt(total())}</div><div class="fact" style="font-weight:800;color:${bonusDelta() < 0 ? "#d64545" : "var(--good)"}">${signed(bonusDelta())} points</div></div></div><p>${esc(p.en)} is in Co. ${esc(cName(p.county))}.</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">See my score</button></div></div>`;
   }
-  const w = st.w[st.round];
-  return `<div class="drop"><div class="row"><div class="pts">${g.pts} <small>points${w > 1 ? ` (${g.s} × ${w})` : ""}</small></div>${scoreLine()}</div><p><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${esc(p.en)} is in Co. ${esc(cName(p.county))}.${g.bonus ? ` You got the ${g.bonus} bonus.` : ""}</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">${lastLabel}</button></div></div>`;
+  const w = st.w[st.round], hTxt = g.hints ? ` · ${g.hints === 1 ? "1 hint (−25%)" : "2 hints (−50%)"}` : "";
+  return `<div class="drop"><div class="row"><div class="pts">${g.pts} <small>points${w > 1 ? ` (${g.s} × ${w})` : ""}${hTxt}</small></div>${scoreLine()}</div><p><b>${g.km < 1 ? "Under 1 km" : fmt(g.km) + " km"}</b> off. ${esc(p.en)} is in Co. ${esc(cName(p.county))}.${g.bonus ? ` You got the ${g.bonus} bonus.` : ""}</p>${info(p)}<div class="sticky"><button class="btn wide" id="go">${lastLabel}</button></div></div>`;
 }
 // The after-game pop-up now lives in suite.js: it sends the player on to the next game
 // they haven't played today, and shows the full set when all five are done.
@@ -401,11 +349,8 @@ function finalHTML() {
   const daily = st.mode === "daily", s = streaks(), b = st.guesses[5], base = baseScore();
   let h = `<div class="drop"><div class="row" style="align-items:flex-end"><div class="pts" style="font-size:46px">${fmt(daily ? total() : base)} <small>/ ${daily ? (b ? "1,500" : "1,000") : fmt(maxBase())}</small></div>${b ? `<div class="mult" style="font-size:26px${bonusDelta() < 0 ? ";color:#d64545" : ""}">${signed(bonusDelta())}</div>` : ""}</div><p>${daily ? verdict(base) : `Practice: ${esc(CATS_PL[st.cat])}`}${b ? ` ${fmt(base)} before the bonus (×${b.mult.toFixed(2)}).` : ""}${daily && s.cur > 0 ? ` · 🔥 ${s.cur}-day streak` : ""}</p>`;
   if (daily) {
-    const counts = base > THRESHOLD;
-    h += store.county
-      ? `<div class="status${counts ? "" : " no"}">${counts ? `✓ Counts for Co. ${esc(cName(store.county))} in the league.` : `You needed over 550 in the five main rounds for this to count for Co. ${esc(cName(store.county))}. Next time!`}</div>`
-      : `<div class="status${counts ? "" : " no"}">${counts ? "Over 550, so this can count for your county." : "Score over 550 in the main rounds to count for a county."} <a href="#" id="toLeague2" style="color:inherit;font-weight:800">Pick your county</a></div>`;
-    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">County league</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button>${window.Suite ? Suite.chipHTML() : ""}<a class="chip spot" href="/spot/">⚽ Spot the Ball</a><a class="chip spot" href="/focal/">🗣️ Cúpla Focal</a><a class="chip spot" href="/gander/">👀 Have a Gander</a><a class="chip spot" href="/meas/">📏 Meas</a></div><p class="foot">Next game at midnight.</p>`;
+    h += window.Leagues ? Leagues.endCardHTML({ score: total(), base }) : "";
+    h += `<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" id="wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share ? `<button class="btn alt" id="nshare">Share…</button>` : ""}<button class="btn alt" id="copy">Copy</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">🏆 Leagues</button><button class="chip" id="toPractice">Practice</button><button class="chip" id="toStats">Stats</button>${window.Suite ? Suite.chipHTML() : ""}<a class="chip spot" href="/spot/">⚽ Spot the Ball</a><a class="chip spot" href="/focal/">🗣️ Cúpla Focal</a><a class="chip spot" href="/gander/">👀 Have a Gander</a><a class="chip spot" href="/meas/">📏 Meas</a></div><p class="foot">Next game at midnight.</p>`;
   } else {
     h += `<div class="end" style="margin-top:10px"><button class="btn" id="again">Another round</button><button class="btn ghost" id="toToday">Today's game</button></div>`;
   }
@@ -428,10 +373,12 @@ function render() {
   toast(st.phase === "play" && !st.revealed && !st.pending && st.round === 0 && st.mode === "daily" ? "Tap where you think it is" : "");
   const on = (id, f) => { const el = $(id); if (el) el.onclick = e => { e.preventDefault(); f(); }; };
   on("go", () => st.revealed ? next() : lockIn());
+  on("hint", useHint);
   const inf = $("info"); if (inf) inf.ontoggle = () => { infoOpen = inf.open; const m = inf.querySelector(".more"); if (m) m.textContent = inf.open ? "Hide" : "The name & a fact"; if (inf.open && !wide()) inf.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
   on("bonusYes", acceptBonus); on("bonusNo", finish);
   on("again", () => startPractice(st.cat)); on("toToday", goToday);
-  on("toLeague", () => openSheet("league")); on("toLeague2", () => openSheet("league")); on("toPractice", () => openSheet("practice")); on("toStats", () => openSheet("stats"));
+  on("toLeague", () => openSheet("league")); on("toPractice", () => openSheet("practice")); on("toStats", () => openSheet("stats"));
+  if (window.Leagues) Leagues.bindEndCard(pnl);
   const ns = $("nshare"); if (ns) ns.onclick = () => navigator.share({ text: shareText() }).catch(() => { });
   const cp = $("copy"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(shareText()); cp.textContent = "Copied"; } catch (e) { cp.textContent = "Select the text above"; } };
 }
@@ -445,6 +392,19 @@ initMap();
 if (window.Suite && store.hist && store.hist[TODAY] != null) Suite.mark("craic", store.hist[TODAY]);
 goToday();
 fetch("counties.json").then(r => r.json()).then(j => { COUNTIES = j; addCounties(); drawMarks(); }).catch(() => { });
-initLeague();
-setInterval(() => { if (sheet === "league") loadLeague(); }, 60000);
+if (window.Leagues) {
+  Leagues.init({
+    game: "craic",
+    getTodayScore: () => (TODAY in store.hist) ? { score: store.hist[TODAY], base: store.base[TODAY] != null ? store.base[TODAY] : Math.min(1000, store.hist[TODAY]) } : null,
+    getPersonalBest: () => {
+      const keys = Object.keys(store.hist);
+      if (keys.length < 2 || !(TODAY in store.hist)) return false;
+      const prevMax = Math.max(...keys.filter(k => k !== TODAY).map(k => store.hist[k]));
+      return store.hist[TODAY] > prevMax;
+    },
+    onUpdate: () => render(),
+    countyAt,
+    onPlayToday: goToday
+  });
+}
 })();

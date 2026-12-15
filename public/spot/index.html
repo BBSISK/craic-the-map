@@ -97,6 +97,7 @@ header{grid-column:1/-1}
     <div class="meta">
       <div class="rounds" id="rounds" aria-label="Round progress"></div>
       <button class="chip" id="navToday">Today</button>
+      <button class="chip" id="navLeague">🏆 League</button>
       <button class="chip" id="navPractice">Practice</button>
       <button class="chip" id="navHow" hidden>How a real one would work</button>
     </div>
@@ -115,6 +116,7 @@ header{grid-column:1/-1}
 <div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
 
 <script src="/suite.js"></script>
+<script src="/leagues.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -343,8 +345,10 @@ const done=()=>st.round>=5;
 function scoreOf(d,br){const e=Math.max(0,d-br);return e<=TOL?100:Math.round(100*Math.exp(-(e-TOL)/KS));}
 const emo=s=>s>=95?"⚽":s>=80?"🟢":s>=55?"🟡":s>=30?"🟠":"🔴";
 function verdict(t){return t>=900?"Eyes like a hawk. Top bins.":t>=750?"Class. You read that like a centre-half.":t>=500?"Decent. A couple of wild ones.":t>=250?"Ah ref, where was it?":"Were you watching the right match?";}
-const GAME_URL="https://craic-the-map.onrender.com/spot/";
-function shareText(){return `${st.guesses.map(g=>emo(g.s)).join("")}\n🏆 ${total().toLocaleString("en-IE")}/1,000\n${GAME_URL}`;}
+const GAME_URL=location.origin+"/spot/";
+const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+function shareText(){const tag=window.Leagues?Leagues.shareTag():"";return `${st.guesses.map(g=>emo(g.s)).join("")}\n🏆 ${total().toLocaleString("en-IE")}/1,000${tag?" · "+tag:""}\n${GAME_URL}`;}
+const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
 
 const svg=$("pic");
 function toSvg(cx,cy){const pt=svg.createSVGPoint();pt.x=cx;pt.y=cy;const m=svg.getScreenCTM();if(!m)return null;const p=pt.matrixTransform(m.inverse());return(p.x<0||p.x>1000||p.y<0||p.y>curH)?null:[p.x,p.y];}
@@ -377,7 +381,7 @@ function resultHTML(){const g=st.guesses[st.round];const bw=(g.d/(2*st.scenes[st
   return `<div class="result drop"><div class="pts">+${g.pts} <small>${st.w[st.round]>1?`(${g.s} ×${st.w[st.round]})`:"points"}</small></div><p><b>${g.d<=st.scenes[st.round].br?"Inside the ball":bw.toFixed(1)+" ball-widths away"}.</b> ${msg}</p>${st.scenes[st.round].real?`<p class="fact">${esc(st.scenes[st.round].cap)}</p><p class="foot">${credit(st.scenes[st.round])} <a href="${esc(st.scenes[st.round].src)}" target="_blank" rel="noopener">Source</a></p>`:`<label class="toggle"><input type="checkbox" id="clues" ${showClues?"checked":""}> Show where everyone was looking</label>`}</div>`;}
 function finalHTML(){const t=total(),daily=st.mode==="daily";
   const list=`<ul class="learn">${st.guesses.map((g,i)=>`<li><span class="i">${i+1}</span><span>${emo(g.s)} ${LVL[st.scenes[i].lvl]} · ${g.d<=st.scenes[i].br?"inside the ball":(g.d/(2*st.scenes[i].br)).toFixed(1)+" ball-widths"}</span><span class="r">${g.pts}</span></li>`).join("")}</ul>`;
-  return `<div class="result final drop"><div class="pts">${t} <small>/ ${maxPts()}</small></div><p>${daily?verdict(t):"Practice round"}</p></div>${list}`+(daily?`<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="https://api.whatsapp.com/send?text=${encodeURIComponent(shareText())}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn alt" id="copy">Copy result</button></div><div class="end" style="margin-top:8px"><button class="chip" id="replay">Play today's again</button><button class="chip" id="toPractice">Five more real photos (old and colour)</button><button class="chip" id="toDrawn">Drawn goalmouths</button>${window.Suite?Suite.chipHTML():""}<a class="chip" href="/" style="text-decoration:none">🗺️ Craic the Map</a><a class="chip" href="/focal/" style="text-decoration:none">🗣️ Cúpla Focal</a><a class="chip" href="/gander/" style="text-decoration:none">👀 Have a Gander</a><a class="chip" href="/meas/" style="text-decoration:none">📏 Meas</a></div><p class="foot">There are 25 photos so far, so the daily five repeat every five days. Next game at midnight. Tap a round above the photo to look back at it.</p>`:`<div class="end" style="margin-top:10px">${st.kind==="drawn"?`<button class="btn" id="again">Five more drawn</button>`:`<button class="btn" id="toDrawn">Try drawn goalmouths</button>`}<button class="chip" id="toToday">Back to today</button></div>`);}
+  return `<div class="result final drop"><div class="pts">${t} <small>/ ${maxPts()}</small></div><p>${daily?verdict(t):"Practice round"}</p></div>${list}`+(daily?`${window.Leagues?Leagues.endCardHTML({score:t,base:t}):""}<div class="share" id="sharetxt">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn alt" id="copy">Copy result</button></div><div class="end" style="margin-top:8px"><button class="chip" id="toLeague">🏆 Leagues</button><button class="chip" id="replay">Play today's again</button><button class="chip" id="toPractice">Five more real photos (old and colour)</button><button class="chip" id="toDrawn">Drawn goalmouths</button>${window.Suite?Suite.chipHTML():""}<a class="chip" href="/" style="text-decoration:none">🗺️ Craic the Map</a><a class="chip" href="/focal/" style="text-decoration:none">🗣️ Cúpla Focal</a><a class="chip" href="/gander/" style="text-decoration:none">👀 Have a Gander</a><a class="chip" href="/meas/" style="text-decoration:none">📏 Meas</a></div><p class="foot">There are 25 photos so far, so the daily five repeat every five days. Next game at midnight. Tap a round above the photo to look back at it.</p>`:`<div class="end" style="margin-top:10px">${st.kind==="drawn"?`<button class="btn" id="again">Five more drawn</button>`:`<button class="btn" id="toDrawn">Try drawn goalmouths</button>`}<button class="chip" id="toToday">Back to today</button></div>`);}
 function render(){
   const fin=done();
   $("rounds").innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<st.round||fin?"done":i===st.round?"now":""}"></i>`).join("");
@@ -394,6 +398,8 @@ function render(){
   document.querySelectorAll("#toPractice").forEach(b=>b.onclick=()=>{newPractice("real");render();draw();});
   document.querySelectorAll("#again,#toDrawn").forEach(b=>b.onclick=()=>{newPractice("drawn");render();draw();});
   document.querySelectorAll("#replay").forEach(b=>b.onclick=()=>{delete store.daily;save();newDaily();render();draw();});
+  document.querySelectorAll("#toLeague").forEach(b=>b.onclick=()=>window.Leagues&&Leagues.open("county"));
+  if(window.Leagues){Leagues.bindEndCard($("side"));Leagues.bindEndCard($("top"));}
   document.querySelectorAll("#toToday").forEach(b=>b.onclick=()=>{newDaily();render();draw();});
   if(fin){$("rounds").querySelectorAll("i").forEach((el,i)=>{el.style.cursor="pointer";el.onclick=()=>{viewRound=i;drawReview();};});drawReview();}
 }
@@ -405,7 +411,7 @@ function go(){
     st.guesses[st.round]={x:Math.round(x),y:Math.round(y),d,s,pts:s*st.w[st.round]};st.revealed=true;st.pending=null;
   }else{
     st.round++;st.revealed=false;showClues=false;
-    if(done()){viewRound=4;if(st.mode==="daily"){store.daily={day:TODAY,guesses:st.guesses};save();if(window.Suite)Suite.finish("spot",total());}}
+    if(done()){viewRound=4;if(st.mode==="daily"){store.daily={day:TODAY,guesses:st.guesses};const s=store.stats=store.stats||{played:0,best:0};if(s.lastDay!==TODAY){if(s.played>0&&total()>s.best)store.pbDay=TODAY;s.played++;s.best=Math.max(s.best,total());s.lastDay=TODAY;}save();if(window.Suite)Suite.finish("spot",total());if(window.Leagues)Leagues.submitScore({score:total(),base:total()});}}
   }
   render();if(!done())draw();
 }
@@ -464,11 +470,19 @@ const HOW=`<div class="how"><h2>How a real version would work</h2>
 <p>Keep it free with no prizes. Once there are prizes, spot-the-ball sits close to gambling and competition law, and you'd want advice first.</p></div>`;
 function openHow(){$("sheetBody").innerHTML=HOW;$("sheet").hidden=false;}
 $("navHow").onclick=openHow;$("sheetX").onclick=()=>$("sheet").hidden=true;$("sheet").onclick=e=>{if(e.target.id==="sheet")$("sheet").hidden=true;};
+$("navLeague").onclick=()=>window.Leagues&&Leagues.open("county");
 $("navToday").onclick=()=>{newDaily();render();if(!done())draw();};
 $("navPractice").onclick=()=>{newPractice("real");render();draw();};
 
 if(window.Suite&&store.daily&&store.daily.day===TODAY)Suite.mark("spot",store.daily.guesses.reduce((a,g)=>a+(g?g.pts:0),0));
 newDaily();render();if(!done())draw();
+if(window.Leagues)Leagues.init({
+  game:"spot",
+  getTodayScore:()=>{const d=store.daily;if(d&&d.day===TODAY&&d.guesses&&d.guesses.length>=5){const sc=d.guesses.reduce((a,g)=>a+(g?g.pts:0),0);return{score:sc,base:sc};}return null;},
+  getPersonalBest:()=>store.pbDay===TODAY,
+  onUpdate:()=>{if(done())render();},
+  onPlayToday:()=>{newDaily();render();if(!done())draw();}
+});
 }
 </script>
 </body>

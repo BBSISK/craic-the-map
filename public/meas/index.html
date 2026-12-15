@@ -127,6 +127,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:
     <div class="meta">
       <div class="rounds" id="rounds" aria-label="Round progress"></div>
       <button class="chip" id="navToday">Today</button>
+      <button class="chip" id="navLeague">🏆 League</button>
       <button class="chip" id="navPractice">Practice</button>
       <button class="chip" id="navHow">How to play</button>
     </div>
@@ -137,6 +138,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:
 <div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
 
 <script src="/suite.js"></script>
+<script src="/leagues.js"></script>
 <script src="questions.js"></script>
 <script>
 {
@@ -195,6 +197,7 @@ function startPractice(){st=newGame("practice");render();}
 const Q=k=>BYID[st.ids[k]];
 const R=()=>st.rounds[st.i];
 const total=()=>st.rounds.reduce((s,r)=>s+r.pts,0);
+const baseOf=g=>g.rounds.reduce((s,r)=>s+(r.bet&&r.mult>1?Math.round(r.pts/r.mult):r.pts),0);
 function persist(){if(st.mode==="daily"){store.daily=st;save();}}
 function worthNow(k){return Math.round(VAL[k]*(st.rounds[k].help?1-HELP:1));}
 function score(k){
@@ -210,9 +213,12 @@ function finish(){
   if(st.mode!=="daily")return;
   if(window.Suite)Suite.finish("meas",total());
   const s=store.stats=store.stats||{played:0,best:0,streak:0};
-  if(s.lastDay===TODAY)return;
-  const yk=dayKey(new Date(Date.now()-864e5));
-  s.streak=s.lastDay===yk?s.streak+1:1;s.played++;s.best=Math.max(s.best,total());s.lastDay=TODAY;save();
+  if(s.lastDay!==TODAY){
+    const yk=dayKey(new Date(Date.now()-864e5));
+    if(s.played>0&&total()>s.best)store.pbDay=TODAY;
+    s.streak=s.lastDay===yk?s.streak+1:1;s.played++;s.best=Math.max(s.best,total());s.lastDay=TODAY;save();
+  }
+  if(window.Leagues)Leagues.submitScore({score:total(),base:baseOf(st)});
 }
 
 /* ---------- ruler ---------- */
@@ -341,8 +347,8 @@ function renderBar(){
 }
 function emo(k){const r=st.rounds[k],f=r.pts/VAL[k];if(r.bet)return r.mult?"🎲":"💥";return f>=1?"🎯":f>=.6?"🟢":f>=.3?"🟡":f>0?"🟠":"🔴";}
 function verdictTotal(t){return t>=950?"Ar fheabhas! A human calculator.":t>=750?"Go hiontach! Great estimating.":t>=500?"Maith thú! In the ballpark.":t>=300?"Not bad: a fair meas.":"Beidh lá eile ag an bPaorach: there'll be another day.";}
-const GAME_URL="https://craic-the-map.onrender.com/meas/";
-function shareText(){return `${st.rounds.map((_,k)=>emo(k)).join("")}\n🏆 ${total().toLocaleString("en-IE")}/1,000\n${GAME_URL}`;}
+const GAME_URL=location.origin+"/meas/";
+function shareText(){const tag=window.Leagues?Leagues.shareTag():"";return `${st.rounds.map((_,k)=>emo(k)).join("")}\n🏆 ${total().toLocaleString("en-IE")}/1,000${tag?" · "+tag:""}\n${GAME_URL}`;}
 const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const waLink=()=>(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
 function renderEnd(){
@@ -351,13 +357,16 @@ function renderEnd(){
   const s=store.stats;
   let h=`<section class="card final drop"><h2>${daily?`Today's five, #${dayNo}`:"Practice round"}</h2><div class="result" style="margin-top:0"><div class="pts">${t} <small>/ 1000</small></div><p class="verdict">${verdictTotal(t)}</p></div>${list}`;
   if(daily){
+    h+=window.Leagues?Leagues.endCardHTML({score:t,base:baseOf(st)}):"";
     h+=`<div class="share">${esc(shareText())}</div><div class="end"><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a><button class="btn alt" id="copy">Copy</button></div>
     ${s?`<p class="foot">Played ${s.played} · best ${s.best} · streak ${s.streak} day${s.streak===1?"":"s"}</p>`:""}
-    <div class="end" style="margin-top:10px"><button class="chip" id="toPractice">Practice round</button>${window.Suite?Suite.chipHTML():""}<a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/focal/">🗣️ Cúpla Focal</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/spot/">⚽ Spot the Ball</a></div>
+    <div class="end" style="margin-top:10px"><button class="chip" id="toLeague">🏆 Leagues</button><button class="chip" id="toPractice">Practice round</button>${window.Suite?Suite.chipHTML():""}<a class="chip" href="/">🗺️ Craic the Map</a><a class="chip" href="/focal/">🗣️ Cúpla Focal</a><a class="chip" href="/gander/">👀 Have a Gander</a><a class="chip" href="/spot/">⚽ Spot the Ball</a></div>
     <p class="foot">New numbers at midnight. Every answer links to its source.</p>`;
   }else h+=`<div class="end" style="margin-top:12px"><button class="btn" id="toPractice">Another practice round</button><button class="chip" id="toToday">Back to today</button></div>`;
   h+=`</section>`;
   $("main").innerHTML=h;$("bar").innerHTML="";$("bar").hidden=true;
+  if(window.Leagues)Leagues.bindEndCard($("main"));
+  const lg=$("toLeague");if(lg&&window.Leagues)lg.onclick=()=>Leagues.open("county");
   const c=$("copy");if(c)c.onclick=()=>{try{navigator.clipboard.writeText(shareText()).then(()=>{c.textContent="Copied ✓";},()=>{c.textContent="Select the text above";});}catch(e){c.textContent="Select the text above";}};
   const p=$("toPractice");if(p)p.onclick=startPractice;
   const td=$("toToday");if(td)td.onclick=startDaily;
@@ -377,12 +386,20 @@ function closeSheet(){$("sheet").hidden=true;}
 $("sheetX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet();};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
 $("navHow").onclick=()=>openSheet(howHTML());
+$("navLeague").onclick=()=>window.Leagues&&Leagues.open("county");
 $("navToday").onclick=startDaily;
 $("navPractice").onclick=startPractice;
 if(!store.seenHow){store.seenHow=1;save();setTimeout(()=>openSheet(howHTML()),300);}
 if(window.Suite&&store.stats&&store.stats.lastDay===TODAY)Suite.mark("meas");
 startDaily();
 if(window.Suite&&st.mode==="daily"&&st.view==="end")Suite.mark("meas",total());
+if(window.Leagues)Leagues.init({
+  game:"meas",
+  getTodayScore:()=>{const d=store.daily;if(d&&d.day===TODAY&&d.i>=5){const sc=d.rounds.reduce((a,r)=>a+r.pts,0);return{score:sc,base:baseOf(d)};}return null;},
+  getPersonalBest:()=>store.pbDay===TODAY,
+  onUpdate:()=>{if(st&&st.view==="end")renderEnd();},
+  onPlayToday:startDaily
+});
 window.__meas={get st(){return st;},score,QUESTIONS,dayNo,fmt,parseNum,factorProduct};
 }
 </script>

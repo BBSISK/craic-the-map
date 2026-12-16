@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ceathrar · a Craic the Map game</title>
+<meta name="description" content="Ceathrar: a daily Irish grouping game. Sixteen Irish words and names hide four groups of four.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE a daily Irish grouping game, sister to Craic the Map: bright, tidy, pub-quiz cheek
+   IDEA sixteen tiles, four hidden groups of four ("ceathrar" = a group of four people)
+   COLOUR suite palette: grass green, gold, Atlantic sea, flame orange for the trickiest group
+   TYPE Uncial Antiqua for the name, Figtree for everything else */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7ef,#0b1a1c);--ink:light-dark(#10231f,#e8f1ea);--soft:light-dark(#4d6359,#a9bdb3);--panel:light-dark(#ffffff,#132a2c);--tile:light-dark(#e6ede1,#1c3a3b);--line:light-dark(#d5e0d2,#25423f);--sea:#0e4a52;--hi:#ff6a2b;--good:#2f9e55;--bad:#c8402f;--gold:#e0a400}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding-block:12px 10px;flex-wrap:wrap}
+h1{font:400 clamp(26px,4vw,36px)/1.05 "Uncial Antiqua",Georgia,serif;margin:0}
+h1 b{color:var(--good);font-weight:400}
+h1 small{display:block;font:600 13px Figtree,sans-serif;color:var(--soft);margin-top:2px}
+h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+a{color:inherit}.meta,.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.acts{margin-top:12px}.chip{text-decoration:none;display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Figtree,sans-serif;cursor:pointer;min-height:36px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--soft);font:600 14px Figtree,sans-serif;margin:2px 0 10px;flex-wrap:wrap}
+.lives{display:flex;gap:6px;align-items:center}
+.lives i{width:14px;height:14px;border-radius:50%;background:var(--hi);transition:transform .3s,background .3s}
+.lives i.gone{background:var(--line);transform:scale(.7)}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.t{aspect-ratio:1.15;border:0;border-radius:12px;background:var(--tile);color:var(--ink);font:800 clamp(12px,3.6vw,17px)/1.1 Figtree,sans-serif;padding:4px;cursor:pointer;text-wrap:balance;overflow-wrap:normal;word-break:normal;transition:transform .12s,background .15s;-webkit-tap-highlight-color:transparent;text-transform:uppercase;letter-spacing:.01em}
+.t.long{font-size:clamp(10px,2.9vw,14px)}.t.xlong{font-size:clamp(9px,2.5vw,13px);letter-spacing:0}
+.t[aria-pressed=true]{background:var(--ink);color:var(--bg);transform:scale(.96)}
+.t:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.board.shake .t[aria-pressed=true]{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.board .t.jump{animation:jump .35s calc(var(--j)*70ms)}
+@keyframes jump{50%{transform:translateY(-8px) scale(.96)}}
+.grp{grid-column:1/-1;border-radius:12px;padding:12px 10px;text-align:center;color:#fff;animation:in .35s}
+.grp b{display:block;font:800 16px Figtree,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.grp span{font:600 14px Figtree,sans-serif;opacity:.95}
+.g0{background:var(--good)}.g1{background:var(--gold);color:#2a1d00}.g2{background:var(--sea)}.g3{background:var(--hi)}
+@keyframes in{from{transform:scale(.9);opacity:0}}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font:800 15px Figtree,sans-serif;z-index:20;pointer-events:none;animation:in .2s}
+.bar{position:sticky;bottom:0;background:var(--bg);z-index:4;display:flex;gap:8px;align-items:center;justify-content:center;padding-block:14px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;margin-top:6px}
+.btn{border:0;border-radius:12px;padding:12px 18px;font:800 16px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:48px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn:disabled{background:var(--line);color:var(--soft);cursor:default}
+.btn.alt{background:var(--sea)}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.wa{background:#25d366;color:#08331a}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.result{margin-top:12px}
+.result .pts{font:800 40px/1 Figtree,sans-serif;letter-spacing:-.02em}
+.result .pts small{font-size:16px;color:var(--soft);font-weight:600}
+.result p{margin:8px 0 0;color:var(--soft);font-weight:600}
+pre.share{white-space:pre-wrap;background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font:600 15px/1.5 Figtree,sans-serif;margin:12px 0 0}
+.sheet{position:fixed;inset:0;background:rgba(6,20,22,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.sheet-in{width:min(520px,100%);max-height:min(88vh,820px);overflow:auto;position:relative;padding:18px 18px 20px}
+.x{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}
+.sheet ul{padding-left:20px;margin:8px 0}.sheet li{margin:6px 0}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+footer{color:var(--soft);font:600 12px Figtree,sans-serif;text-align:center;padding:8px 0 18px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>Ceath<b>rar</b><small>Find four groups of four · a <a href="/" style="color:inherit">Craic the Map</a> game</small></h1>
+  <div class="meta"><button class="chip" id="navLeague">🏆 County</button><button class="chip" id="navFamily">👥 Family</button><button class="chip" id="helpBtn">How to play</button></div>
+</header>
+<main id="main"></main>
+<footer>A new board every day at midnight · <span id="dayLab"></span></footer>
+</div>
+<div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
+<script src="/suite.js"></script>
+<script src="/leagues.js"></script>
+<script src="puzzles.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const GAME_URL=location.origin+"/ceathrar/";
+const DAY1=new Date(2026,11,16);
+const today=new Date();today.setHours(0,0,0,0);
+const dayNo=Math.max(1,Math.round((today-DAY1)/864e5)+1);
+const P=PUZZLES[(dayNo-1)%PUZZLES.length];
+const VAL=[150,200,300,350],MAX=1000,MISS=75,LIVES=4;
+const EMO=["🟩","🟨","🟦","🟧"];
+const KEY="ceathrar.v1";
+const pad=n=>String(n).padStart(2,"0");const TODAY=today.getFullYear()+"-"+pad(today.getMonth()+1)+"-"+pad(today.getDate());
+function rng(seed){let s=seed>>>0;return()=>{s+=0x6D2B79F5;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let st=load();
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.day===dayNo)return s}catch(e){}
+  const all=[];P.forEach((g,gi)=>g.w.forEach(w=>all.push({w,g:gi})));
+  return{day:dayNo,order:shuffle(all,rng(dayNo*31)).map(x=>x.w),found:[],guesses:[],misses:0,seenHelp:!!localStorage.getItem(KEY),done:false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+const groupOf=w=>P.findIndex(g=>g.w.includes(w));
+let sel=[];
+const sz=w=>{const m=Math.max(...w.split(/\s+/).map(x=>x.length));return m>=12?"xlong":(m>=9||w.length>12)?"long":""};
+$("dayLab").textContent="Day "+dayNo;
+function score(){return Math.max(0,st.found.reduce((a,g)=>a+VAL[g],0)-MISS*st.misses)}
+function draw(){
+  if(st.done)return end();
+  const left=st.order.filter(w=>!st.found.includes(groupOf(w)));
+  $("main").innerHTML=`<div class="top"><span>${st.found.length?`${st.found.length} of 4 found`:"Pick four that go together"}</span><span class="lives" aria-label="${LIVES-st.misses} mistakes left">Mistakes left ${[...Array(LIVES)].map((_,i)=>`<i class="${i<st.misses?"gone":""}"></i>`).join("")}</span></div>
+  <div class="board" id="board">${st.found.map(grpHTML).join("")}${left.map(w=>`<button class="t ${sz(w)}" aria-pressed="${sel.includes(w)}" data-w="${w.replace(/"/g,"&quot;")}">${w}</button>`).join("")}</div>
+  <div class="bar"><button class="btn ghost" id="shuf">Shuffle</button><button class="btn ghost" id="desel" ${sel.length?"":"disabled"}>Deselect</button><button class="btn" id="sub" ${sel.length===4?"":"disabled"}>Submit</button></div>`;
+  $("board").querySelectorAll(".t").forEach(b=>b.onclick=()=>pick(b.dataset.w));
+  $("shuf").onclick=()=>{const keep=st.order.filter(w=>st.found.includes(groupOf(w)));const rest=shuffle(st.order.filter(w=>!st.found.includes(groupOf(w))),Math.random);st.order=keep.concat(rest);save();draw()};
+  $("desel").onclick=()=>{sel=[];draw()};
+  $("sub").onclick=submit;
+}
+function grpHTML(g){return `<div class="grp g${g}"><b>${P[g].t}</b><span>${P[g].w.join(", ")}</span></div>`}
+function pick(w){if(sel.includes(w))sel=sel.filter(x=>x!==w);else if(sel.length<4)sel.push(w);draw()}
+function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),1500)}
+function submit(){
+  const key=[...sel].sort().join("|");
+  if(st.guesses.some(g=>g.key===key)){toast("Already tried that one");return}
+  const gs=sel.map(groupOf);const counts={};gs.forEach(g=>counts[g]=(counts[g]||0)+1);const best=Math.max(...Object.values(counts));
+  const btns=[...$("board").querySelectorAll('.t[aria-pressed=true]')];btns.forEach((b,i)=>{b.style.setProperty("--j",i);b.classList.add("jump")});
+  setTimeout(()=>{
+    if(best===4){const g=gs[0];st.found.push(g);st.guesses.push({key,g});sel=[];
+      st.order=st.order.filter(w=>groupOf(w)!==g);
+      if(st.found.length===4){st.done=true;save();finishDay()}save();draw();
+      if(!st.done)toast(["Grand","Lovely stuff","Deadly","Class"][st.found.length-1]);
+    }else{st.misses++;st.guesses.push({key,g:-1});save();
+      $("board").classList.add("shake");
+      setTimeout(()=>{if(st.misses>=LIVES){revealRest()}else{draw();toast(best===3?"One away…":"Not quite")}},450)}
+  },btns.length*70+300);
+}
+function pbDay(){try{return JSON.parse(localStorage.getItem(KEY+".pb")||"{}").day}catch(e){return null}}
+function finishDay(){const t=score();try{const pb=JSON.parse(localStorage.getItem(KEY+".pb")||"{}");if(!(pb.best>=t))localStorage.setItem(KEY+".pb",JSON.stringify({best:t,day:TODAY}))}catch(e){}
+  if(window.Leagues)Leagues.submitScore({score:t},{promptCounty:true});if(window.Suite)Suite.finish("ceathrar",t)}
+function revealRest(){sel=[];for(let g=0;g<4;g++)if(!st.found.includes(g)){st.found.push(g);st.guesses.push({key:"",g:-2,rev:g})}
+  st.lost=true;st.done=true;save();finishDay();draw()}
+function emoLine(){return st.guesses.filter(g=>g.g!==-2).map(g=>g.g>=0?EMO[g.g]:"❌").join("")}
+function shareText(){const tag=window.Leagues?Leagues.shareTag():"";return `${emoLine()}\n🏆 ${score().toLocaleString("en-IE")}/1,000${tag?" · "+tag:""}\n${GAME_URL}`}
+const OTHERS=[["/","🗺️ Craic the Map"],["/penned/","🐑 Penned In"],["/focal/","🗣️ Cúpla Focal"],["/meas/","📏 Meas"],["/gander/","👀 Have a Gander"],["/spot/","⚽ Spot the Ball"]].map(([u,t])=>`<a class="chip" href="${u}">${t}</a>`).join("");
+const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+function end(){const s=score();const won=!st.lost;
+  $("main").innerHTML=`<div class="board">${st.found.map(grpHTML).join("")}</div>
+  <div class="card result"><h2>${won?(st.misses===0?"Flawless. Take a bow.":"Sorted, fair play."):"Ah, you were close."}</h2>
+  <div class="pts">${s} <small>/ ${MAX}</small></div>
+  <p>${won?`All four groups with ${st.misses} mistake${st.misses===1?"":"s"}.`:`You found ${st.found.length-st.guesses.filter(g=>g.g===-2).length} of 4 groups.`} New board tomorrow.</p>
+  <pre class="share">${shareText()}</pre></div>
+  ${window.Leagues?Leagues.endCardHTML({score:s}):""}
+  <div class="acts"><button class="chip" id="toLeague">🏆 County</button><button class="chip" id="toFamily">👥 Family</button>${window.Suite?Suite.chipHTML():""}${OTHERS}</div>
+  <div class="bar"><a class="btn wa" id="wa" target="_blank" rel="noopener">WhatsApp</a><button class="btn alt" id="copy">Copy</button></div>`;
+  $("wa").href=(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
+  $("copy").onclick=()=>{const c=$("copy");try{navigator.clipboard.writeText(shareText()).then(()=>c.textContent="Copied ✓",()=>c.textContent="Select the text above")}catch(e){c.textContent="Select the text above"}};
+  if(window.Leagues){Leagues.bindEndCard($("main"));$("toLeague").onclick=()=>Leagues.open("county");$("toFamily").onclick=()=>Leagues.open("family")}}
+function help(){openSheet(`<h2>How to play</h2>
+<p>Sixteen Irish words and names hide four groups of four. Pick four you think go together and hit <b>Submit</b>.</p>
+<ul><li>Watch for red herrings: some tiles look like they fit more than one group.</li><li>"One away…" means three of your four are right.</li><li>Four mistakes and the board is revealed.</li></ul>
+<p>Groups get trickier by colour:<br><span class="sw g0"></span>150 <span class="sw g1"></span>200 <span class="sw g2"></span>300 <span class="sw g3"></span>350. Each mistake costs 75.</p>
+<p><button class="btn" id="go">Let's go</button></p>`);$("go").onclick=closeSheet}
+function openSheet(h){$("sheetBody").innerHTML=h;$("sheet").hidden=false}
+function closeSheet(){$("sheet").hidden=true;if(!st.seenHelp){st.seenHelp=true;save()}}
+$("sheetX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet()};$("helpBtn").onclick=help;
+$("navLeague").onclick=()=>window.Leagues&&Leagues.open("county");$("navFamily").onclick=()=>window.Leagues&&Leagues.open("family");
+if(st.done&&window.Suite)Suite.mark("ceathrar",score());
+draw();if(!st.seenHelp)help();
+if(window.Leagues)Leagues.init({game:"ceathrar",getTodayScore:()=>st.done?{score:score()}:null,getPersonalBest:()=>pbDay()===TODAY,onUpdate:()=>{if(st.done)end()},onPlayToday:()=>{}});
+})();
+</script>
+</body>
+</html>

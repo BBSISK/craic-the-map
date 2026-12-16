@@ -27,6 +27,9 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => { }); });
   }
+  // Ask the browser not to clear this site's storage (levels, streaks, player id) when space runs low.
+  // Chrome grants it quietly for installed or regularly used sites; elsewhere it's a harmless no-op.
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => { }); } catch (e) { }
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; });
   window.addEventListener("appinstalled", () => {
     const s = load(); s.installed = 1; save(s); deferred = null;

@@ -57,3 +57,12 @@ A daily landmark game. A photo of a famous world landmark sits under a 4×4 grid
 
 - Landmarks, alternate names, facts and photo credits: `public/gander/landmarks.js` (30 landmarks, 6 per level, so the daily set repeats every 6 days for now).
 - Photos are Wikimedia Commons images resized to 1280 px, saved as `public/gander/photos/g01.jpg` … `g30.jpg` so file names don't give the answer away. Download them with `sh tools/gander-photos.sh` from the repo root. Each photographer and licence is shown after the round and on the final screen.
+
+## Add to Home Screen (installable app)
+
+The whole suite installs as one app, "Craic the Map", which opens on Craic the Map. Long-pressing the icon on Android shows shortcuts to the other six games.
+
+- `public/manifest.webmanifest` name, colours, icons and the six game shortcuts. Every game page links it.
+- `public/icons/` drawn by `python3 tools/make-icons.py` (the island from `counties.json`, with a pin).
+- `public/sw.js` service worker. `/api/` is never cached, pages and scripts are network-first (so online players always get today's puzzles and code, and cached copies are only used with no signal), and photos, fonts and the map library are stale-while-revalidate. Bump `VERSION` to clear old caches.
+- `public/pwa.js` registers the service worker and adds a small "Add to Home Screen" line to the suite's "Fancy another one?" pop-up, at most once a day. Android Chrome gets the browser's install prompt; iPhone Safari and Firefox get a one-line how-to. It never shows inside the installed app, and ✕ hides it for 30 days.

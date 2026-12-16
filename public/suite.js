@@ -102,13 +102,16 @@ a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radi
       const rows = s.order.map(g => `<li><span>${GAMES[g].icon} ${esc(GAMES[g].name)}</span><b>${s.scores[g] != null ? fmt(s.scores[g]) + " pts" : "done"}</b></li>`).join("");
       return `<div class="suite-icon">🏆</div><h2>You've done the full set!</h2><p>All seven Irish daily games, done for today. Maith thú!</p><ul class="suite-list">${rows}</ul>
 <div class="suite-row"><a class="suite-btn wa" href="https://api.whatsapp.com/send?text=${encodeURIComponent(shareText(s))}" target="_blank" rel="noopener">WhatsApp</a><button class="suite-btn alt" id="suiteCopy">Copy</button></div>
-<p class="suite-foot">Seven new games at midnight.</p>`;
+<p class="suite-foot">Seven new games at midnight.</p>${installOffer()}`;
     }
     const g = GAMES[n], left = ALL.length - s.order.length;
     return `<div class="suite-icon">${g.icon}</div><h2>Fancy another one?</h2><p>Next up is <b>${esc(g.name)}</b>, ${esc(g.blurb)}</p>${dots(s)}
 <div class="suite-row"><a class="suite-btn" href="${g.url}">Play ${esc(g.name)}</a><button class="suite-btn alt" id="suiteLater">Not now</button></div>
-<p class="suite-foot">${left} game${left === 1 ? "" : "s"} left in today's set. Your ${esc(GAMES[id].name)} score is saved.</p>`;
+<p class="suite-foot">${left} game${left === 1 ? "" : "s"} left in today's set. Your ${esc(GAMES[id].name)} score is saved.</p>${installOffer()}`;
   }
+
+  // "Add to Home Screen" line from pwa.js (once a day, only where the browser supports it)
+  const installOffer = () => (window.PWA ? window.PWA.offerHTML() : "");
 
   function show(id) {
     css();
@@ -129,6 +132,7 @@ a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radi
     const later = document.getElementById("suiteLater"); if (later) later.onclick = close;
     const copy = document.getElementById("suiteCopy");
     if (copy) copy.onclick = () => { try { navigator.clipboard.writeText(shareText(s)); copy.textContent = "Copied!"; } catch (e) { } };
+    if (window.PWA) window.PWA.wire(body);
     const first = body.querySelector("a.suite-btn"); if (first) first.focus();
   }
   function close() { const ov = document.getElementById("suiteOv"); if (ov) ov.hidden = true; }

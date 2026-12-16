@@ -1,6 +1,6 @@
 /* The game suite: after each daily game, a pop-up sends the player on to the next game
-   they haven't played today, never repeating one. If they started on any game other than
-   Craic the Map, Craic the Map always comes second. When all five are done, the pop-up
+   they haven't played today, never repeating one. Craic the Map is always the first
+   suggestion after any game until it has been played. When all seven are done, the pop-up
    shows a "full set" card with the day's scores.
 
    All five games live on the same site (craic-the-map.onrender.com), so one localStorage
@@ -19,16 +19,19 @@
     meas: { icon: "📏", name: "Meas", url: "/meas/", blurb: "our daily numbers game. Five Irish numbers, from a county's population to how much rain falls on Ireland in a year. Get closest without looking it up." },
     focal: { icon: "🗣️", name: "Cúpla Focal", url: "/focal/", blurb: "our daily word game. Five Irish words, easy to hard. Guess what each one means in English, with clues if you need them." },
     gander: { icon: "👀", name: "Have a Gander", url: "/gander/", blurb: "our daily landmark game. A famous landmark hides under 16 tiles and one lifts every 5 seconds. Name it early for more points." },
-    spot: { icon: "⚽", name: "Spot the Ball", url: "/spot/", blurb: "our daily football game. The ball has been taken out of five real match photos. Tap where you think it was. Closest wins." }
+    spot: { icon: "⚽", name: "Spot the Ball", url: "/spot/", blurb: "our daily football game. The ball has been taken out of five real match photos. Tap where you think it was. Closest wins." },
+    penned: { icon: "🐑", name: "Penned In", url: "/penned/", blurb: "our daily logic puzzle. Put one sheep in every row, column and stone-walled field, with no two sheep touching." },
+    ceathrar: { icon: "🧩", name: "Ceathrar", url: "/ceathrar/", blurb: "our daily groups game. Sixteen Irish words and names hide four groups of four. Watch out for red herrings." }
   };
-  const SIDE = ["meas", "focal", "gander", "spot"];
+  const SIDE = ["meas", "focal", "gander", "spot", "penned", "ceathrar"];
+  const ALL = ["craic"].concat(SIDE);
 
   const pad = n => String(n).padStart(2, "0");
   const d0 = new Date(), TODAY = d0.getFullYear() + "-" + pad(d0.getMonth() + 1) + "-" + pad(d0.getDate());
-  // Craic the Map's game number (game #1 = 1 Dec 2026). The other four take turns being
-  // first after Craic, in the same daily order Craic's pop-up already used.
+  // Craic the Map's game number (game #1 = 1 Dec 2026). The other games take turns being
+  // first after Craic.
   const dayNo = Math.round((Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) - Date.UTC(2026, 11, 1)) / 864e5) + 1;
-  const sideOrder = () => { const k = ((dayNo - 11) % 4 + 4) % 4; return SIDE.slice(k).concat(SIDE.slice(0, k)); };
+  const sideOrder = () => { const k = ((dayNo - 11) % SIDE.length + SIDE.length) % SIDE.length; return SIDE.slice(k).concat(SIDE.slice(0, k)); };
 
   function load() {
     let s = null;
@@ -51,7 +54,7 @@
     s = s || load();
     const left = ["craic"].concat(sideOrder()).filter(g => !s.order.includes(g));
     if (!left.length) return null;
-    if (left.includes("craic") && s.order.length && s.order[0] !== "craic") return "craic";
+    if (left.includes("craic")) return "craic"; // Craic the Map is always the first suggestion
     return left[0];
   }
 
@@ -60,7 +63,7 @@
 
   function shareText(s) {
     // three lines only: each game's icon and score, the total, the link
-    const games = ["craic"].concat(SIDE);
+    const games = ALL;
     const line = games.map(g => GAMES[g].icon + " " + (s.scores[g] != null ? fmt(s.scores[g]) : "✓")).join("  ");
     const sum = games.reduce((t, g) => t + (Number(s.scores[g]) || 0), 0);
     return line + "\n🏆 " + fmt(sum) + " points\n" + location.origin;
@@ -90,18 +93,18 @@ a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radi
   }
 
   function dots(s) {
-    return `<div class="suite-dots" aria-label="${s.order.length} of 5 games played today">${["craic"].concat(SIDE).map(g => `<span class="${s.order.includes(g) ? "on" : ""}" title="${esc(GAMES[g].name)}">${GAMES[g].icon}</span>`).join("")}</div>`;
+    return `<div class="suite-dots" aria-label="${s.order.length} of ${ALL.length} games played today">${ALL.map(g => `<span class="${s.order.includes(g) ? "on" : ""}" title="${esc(GAMES[g].name)}">${GAMES[g].icon}</span>`).join("")}</div>`;
   }
 
   function popHTML(id, s) {
     const n = nextGame(s);
     if (!n) {
       const rows = s.order.map(g => `<li><span>${GAMES[g].icon} ${esc(GAMES[g].name)}</span><b>${s.scores[g] != null ? fmt(s.scores[g]) + " pts" : "done"}</b></li>`).join("");
-      return `<div class="suite-icon">🏆</div><h2>You've done the full set!</h2><p>All five Irish daily games, done for today. Maith thú!</p><ul class="suite-list">${rows}</ul>
+      return `<div class="suite-icon">🏆</div><h2>You've done the full set!</h2><p>All seven Irish daily games, done for today. Maith thú!</p><ul class="suite-list">${rows}</ul>
 <div class="suite-row"><a class="suite-btn wa" href="https://api.whatsapp.com/send?text=${encodeURIComponent(shareText(s))}" target="_blank" rel="noopener">WhatsApp</a><button class="suite-btn alt" id="suiteCopy">Copy</button></div>
-<p class="suite-foot">Five new games at midnight.</p>`;
+<p class="suite-foot">Seven new games at midnight.</p>`;
     }
-    const g = GAMES[n], left = 5 - s.order.length;
+    const g = GAMES[n], left = ALL.length - s.order.length;
     return `<div class="suite-icon">${g.icon}</div><h2>Fancy another one?</h2><p>Next up is <b>${esc(g.name)}</b>, ${esc(g.blurb)}</p>${dots(s)}
 <div class="suite-row"><a class="suite-btn" href="${g.url}">Play ${esc(g.name)}</a><button class="suite-btn alt" id="suiteLater">Not now</button></div>
 <p class="suite-foot">${left} game${left === 1 ? "" : "s"} left in today's set. Your ${esc(GAMES[id].name)} score is saved.</p>`;

@@ -258,7 +258,7 @@ function statsHTML() {
   const s = streaks(), last = []; for (let i = 13; i >= 0; i--) { const k = dayKey(-i); last.push({ k, v: store.hist[k] }); }
   return `<h2>Your stats</h2><div class="tiles"><div class="tile"><b>${s.cur}</b><span>Day streak</span></div><div class="tile"><b>${s.best}</b><span>Best streak</span></div><div class="tile"><b>${s.played}</b><span>Games</span></div><div class="tile"><b>${s.avg ? fmt(s.avg) : "–"}</b><span>Average</span></div><div class="tile"><b>${s.top ? fmt(s.top) : "–"}</b><span>Best</span></div></div>
   <h3>Last 14 days</h3><div class="spark" aria-label="Daily scores for the last 14 days">${last.map(d => `<i class="${d.v == null ? "none" : d.k === TODAY ? "today" : ""}" style="height:${d.v == null ? 0 : Math.max(3, d.v / 15)}%" title="${d.k}: ${d.v == null ? "not played" : d.v}"></i>`).join("")}</div>
-  <p class="foot">Scores include the bonus round, so the top is 1,500. Only the daily game counts towards your streak. Stats are kept on this device.</p>`;
+  <p class="foot">Scores include the bonus round, so the top is 1,500. Only the daily game counts towards your streak. Stats are kept on this device. <a href="/progress/">Back them up or move them with a progress code</a>.</p>`;
 }
 const nm = p => ga ? p.ga : p.en, alt = p => ga ? p.en : p.ga;
 function learnList(game, guesses) {

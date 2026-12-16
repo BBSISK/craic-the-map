@@ -111,7 +111,10 @@ a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radi
   }
 
   // "Add to Home Screen" line from pwa.js (once a day, only where the browser supports it)
-  const installOffer = () => (window.PWA ? window.PWA.offerHTML() : "");
+  // At most one extra line under the pop-up's buttons: the install offer if it's due, otherwise the backup link
+  const installOffer = () => (window.PWA ? window.PWA.offerHTML() : "") || backupLink();
+  // Until the player has a progress code, a quiet link to /progress/ (progress.js)
+  const backupLink = () => (window.Progress && !window.Progress.code() ? `<p class="suite-foot"><a href="/progress/" style="color:inherit">💾 Keep your levels and streaks safe with a progress code</a></p>` : "");
 
   function show(id) {
     css();

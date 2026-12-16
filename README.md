@@ -66,3 +66,12 @@ The whole suite installs as one app, "Craic the Map", which opens on Craic the M
 - `public/icons/` drawn by `python3 tools/make-icons.py` (the island from `counties.json`, with a pin).
 - `public/sw.js` service worker. `/api/` is never cached, pages and scripts are network-first (so online players always get today's puzzles and code, and cached copies are only used with no signal), and photos, fonts and the map library are stale-while-revalidate. Bump `VERSION` to clear old caches.
 - `public/pwa.js` registers the service worker and adds a small "Add to Home Screen" line to the suite's "Fancy another one?" pop-up, at most once a day. Android Chrome gets the browser's install prompt; iPhone Safari and Firefox get a one-line how-to. It never shows inside the installed app, and ✕ hides it for 30 days.
+
+## Progress codes (/progress/)
+
+Every game keeps its progress in the browser's localStorage, so a new phone, another browser, a cleared browser, or a Home Screen widget that opens its own web view all start from scratch. `/progress/` gives the player an 8-character code (like `XJQ9-ZKX7`) that stores a copy of all the games' saved data, including the league player id, in the `progress_backups` table.
+
+- `public/progress.js` (on every game page) keeps the backup up to date once a code exists: when a page opens (at most every 10 minutes), 3 seconds after each finished game, and when the page is hidden (at most once a minute).
+- Restoring replaces the browser's game data with the saved copy and keeps the code, so the backup carries on from the new device. `/progress/?code=XXXX-XXXX` fills in the box.
+- API: `POST /api/progress {code?, data}` saves (a new code without `code`), `POST /api/progress/restore {code}` fetches. Backups are capped at 256 KB, and wrong codes are limited to 10 an hour per IP.
+- Links: the suite pop-up (until the player has a code), Cúpla Focal's ladder sheet and Craic the Map's stats.

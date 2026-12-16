@@ -16,7 +16,7 @@ const cName = c => c === "Londonderry" ? "Derry" : c;
 
 // Database is optional: without DATABASE_URL the league lives in memory and resets on restart.
 const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === "off" ? false : { rejectUnauthorized: false }, max: 4 }) : null;
-const mem = { players: new Map(), scores: [], leagues: new Map(), sprints: new Map(), members: new Map() };
+const mem = { players: new Map(), scores: [], leagues: new Map(), sprints: new Map(), members: new Map(), backups: new Map() };
 
 async function init() {
   if (!pool) { console.log("No DATABASE_URL: league stored in memory"); }
@@ -74,6 +74,14 @@ async function init() {
       PRIMARY KEY (league_id, player_id)
     )`);
     await pool.query(`CREATE INDEX IF NOT EXISTS league_members_player ON league_members(player_id)`);
+    // Progress backups: a copy of a player's saved game progress, found again by a short code
+    await pool.query(`CREATE TABLE IF NOT EXISTS progress_backups (
+      code text PRIMARY KEY,
+      data text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      restored_at timestamptz
+    )`);
   }
   await seedDemo();
 }
@@ -175,6 +183,41 @@ function limited(ip) {
   if (hits.size > 5000) hits.clear();
   return h.length > 240;
 }
+
+/* ---------- progress backups ---------- */
+const BACKUP_MAX = 256 * 1024;
+const BACKUP_KEY = /^[a-z0-9._-]{1,40}$/i;
+// "ABCD-2345", "abcd2345" and "ABCD 2345" all mean the same code
+const normCode = c => { const t = String(c || "").toUpperCase().replace(/[\s-]/g, ""); return /^[A-Z2-9]{8}$/.test(t) && [...t].every(ch => CODE_ALPHA.includes(ch)) ? t : null; };
+const newBackupCode = () => Array.from(crypto.randomBytes(8), x => CODE_ALPHA[x % CODE_ALPHA.length]).join("");
+function cleanBackup(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  const keys = Object.keys(d);
+  if (!keys.length || keys.length > 40) return null;
+  for (const k of keys) if (!BACKUP_KEY.test(k) || typeof d[k] !== "string") return null;
+  const txt = JSON.stringify(d);
+  return txt.length <= BACKUP_MAX ? txt : null;
+}
+async function saveBackup(code, txt, create) {
+  if (!pool) {
+    if (create ? mem.backups.has(code) : !mem.backups.has(code)) return false;
+    mem.backups.set(code, { data: txt, updated_at: new Date().toISOString() });
+    return true;
+  }
+  const r = create
+    ? await pool.query("INSERT INTO progress_backups(code,data) VALUES($1,$2) ON CONFLICT DO NOTHING", [code, txt])
+    : await pool.query("UPDATE progress_backups SET data=$2, updated_at=now() WHERE code=$1", [code, txt]);
+  return r.rowCount === 1;
+}
+async function loadBackup(code) {
+  if (!pool) return mem.backups.get(code) || null;
+  const r = await pool.query("UPDATE progress_backups SET restored_at=now() WHERE code=$1 RETURNING data, updated_at", [code]);
+  return r.rows[0] || null;
+}
+// at most 10 wrong codes per IP an hour
+const restoreFails = new Map();
+const restoreLimited = ip => (restoreFails.get(ip) || []).filter(t => Date.now() - t < 36e5).length >= 10;
+function restoreFail(ip) { const a = (restoreFails.get(ip) || []).filter(t => Date.now() - t < 36e5); a.push(Date.now()); restoreFails.set(ip, a); if (restoreFails.size > 5000) restoreFails.clear(); }
 
 /* ---------- players & scores ---------- */
 const tag = id => crypto.createHash("sha256").update(id).digest("hex").slice(0, 12);
@@ -837,9 +880,9 @@ function send(res, code, obj) {
   res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   res.end(JSON.stringify(obj));
 }
-function body(req) {
+function body(req, max = 8192) {
   return new Promise((resolve, reject) => {
-    let s = ""; req.on("data", c => { s += c; if (s.length > 8192) { reject(new Error("too big")); req.destroy(); } });
+    let s = ""; req.on("data", c => { s += c; if (s.length > max) { reject(new Error("too big")); req.destroy(); } });
     req.on("end", () => { try { resolve(JSON.parse(s || "{}")); } catch (e) { reject(e); } });
   });
 }
@@ -851,6 +894,7 @@ function serveStatic(req, res) {
   if (p === "/gander") { res.writeHead(301, { Location: "/gander/" }); return res.end(); }
   if (p === "/meas") { res.writeHead(301, { Location: "/meas/" }); return res.end(); }
   if (p === "/penned") { res.writeHead(301, { Location: "/penned/" }); return res.end(); }
+  if (p === "/progress") { res.writeHead(301, { Location: "/progress/" }); return res.end(); }
   if (p === "/ceathrar") { res.writeHead(301, { Location: "/ceathrar/" }); return res.end(); }
   if (p.endsWith("/")) p += "index.html";
   const f = path.normalize(path.join(PUB, p));
@@ -895,6 +939,35 @@ const server = http.createServer(async (req, res) => {
       if (!UUID.test(id) || !DAY.test(day) || isNaN(Date.parse(day)) || !game) return send(res, 400, { error: "bad input" });
       const [accolade, myLeagues] = await Promise.all([computeAccolade(id, game, day), listPlayerLeagues(id, day, game)]);
       return send(res, 200, { accolade, myLeagues });
+    }
+
+    // ---- Progress backup & restore (levels, streaks, stats and player id, all games) ----
+    // Save: { code?, data } -> { code }. Without a code a new one is made. Anyone with the code can
+    // update or restore it, so codes are 8 characters (31^8) and failed restores are rate limited.
+    if (req.method === "POST" && url.pathname === "/api/progress") {
+      const b = await body(req, BACKUP_MAX + 2048);
+      const data = cleanBackup(b.data);
+      if (!data) return send(res, 400, { error: "bad data" });
+      if (b.code != null) {
+        const code = normCode(b.code);
+        if (!code) return send(res, 400, { error: "bad code" });
+        if (!(await saveBackup(code, data, false))) return send(res, 404, { error: "code not found" });
+        return send(res, 200, { code });
+      }
+      for (let i = 0; i < 5; i++) {
+        const code = newBackupCode();
+        if (await saveBackup(code, data, true)) { console.log(`BACKUP new ${code.slice(0, 2)}…`); return send(res, 200, { code }); }
+      }
+      return send(res, 500, { error: "try again" });
+    }
+    if (req.method === "POST" && url.pathname === "/api/progress/restore") {
+      if (restoreLimited(ip)) return send(res, 429, { error: "Too many tries. Wait a while and try again." });
+      const b = await body(req);
+      const code = normCode(b.code);
+      const got = code ? await loadBackup(code) : null;
+      if (!got) { restoreFail(ip); return send(res, 404, { error: "No saved progress for that code. Check it and try again." }); }
+      console.log(`BACKUP restore ${code.slice(0, 2)}…`);
+      return send(res, 200, { code, data: JSON.parse(got.data), savedAt: got.updated_at });
     }
 
     // Player lookup & update

@@ -123,6 +123,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:
 <meta name="apple-mobile-web-app-title" content="Craic the Map">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script src="/pwa.js" defer></script>
+<script src="/progress.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -310,7 +311,8 @@ function ladderHTML(){
   <p>Miss a whole week and you slip down a rung, so keep your hand in.</p>
   <p class="foot" style="margin-top:0">${lv.n>=NLV?"You're at the top of the ladder. Comhghairdeas!":`You have ${lv.run} of ${RUN} good games toward ${rungName(lv.n+1)}.`}</p>
   <ol class="ladlist">${rows}</ol>
-  <p class="foot">The bars show how hard each level's five words are. Practice rounds use your level's words but don't count toward climbing.</p></div>`;
+  <p class="foot">The bars show how hard each level's five words are. Practice rounds use your level's words but don't count toward climbing.</p>
+  <p class="foot">Your level is saved on this browser. <a href="/progress/">Get a progress code</a> to keep it safe or move it to another phone or browser.</p></div>`;
 }
 function climbHTML(){
   const c=st.climb,nx=lv.n<NLV?rungName(lv.n+1):"";let msg;

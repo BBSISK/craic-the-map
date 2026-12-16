@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Your progress · Craic the Map</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Progress code page: get a code on the old phone or browser, type it in on the new one. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7ef,#0b1a1c);--ink:light-dark(#10231f,#e8f1ea);--soft:light-dark(#4d6359,#a9bdb3);--panel:light-dark(#ffffff,#132a2c);--line:light-dark(#d5e0d2,#25423f);--sea:#0e4a52;--hi:#ff6a2b;--good:#2f9e55;--bad:#c8402f}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 40px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+header img{width:40px;height:40px;border-radius:10px}
+h1{font:400 24px/1.1 "Uncial Antiqua",Georgia,serif;margin:0}
+h1 a{color:inherit;text-decoration:none}
+.sub{color:var(--soft);margin:2px 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.card h2{font-size:19px;margin:0 0 6px}
+.card p{margin:6px 0}
+.code{font:800 34px/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-align:center;padding:14px 8px;border:2px dashed var(--good);border-radius:14px;margin:10px 0;user-select:all}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,.btn{flex:1 1 9em;border:0;border-radius:14px;padding:12px 16px;font:800 17px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:50px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.alt,.btn.alt{background:transparent;color:inherit;border:1px solid var(--line)}
+button.warn{background:var(--bad)}
+button:disabled{opacity:.6;cursor:default}
+input{width:100%;font:800 26px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-align:center;text-transform:uppercase;padding:12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+input::placeholder{color:var(--soft);opacity:.45}
+input:focus{outline:none;border-color:var(--hi)}
+ul.have{list-style:none;padding:0;margin:8px 0}
+ul.have li{display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line)}
+ul.have li b{font-weight:800;text-align:right}
+.msg{font-weight:600;margin-top:10px}
+.msg.ok{color:var(--good)}.msg.bad{color:var(--bad)}
+.small{font-size:14px;color:var(--soft)}
+</style>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0e4a52">
+<script src="/pwa.js" defer></script>
+</head>
+<body>
+<main>
+  <header><img src="/icons/icon-96.png" alt=""><h1><a href="/">Craic the Map</a></h1></header>
+  <p class="sub">Your progress in all seven games: levels, streaks, stats and your league place.</p>
+
+  <section class="card" id="mine">
+    <h2>💾 Your progress code</h2>
+    <div id="noCode">
+      <p>Your progress is only saved on this browser. Get a code to keep a copy safe, then use it to bring everything across to a new phone, another browser, or a Home Screen widget.</p>
+      <ul class="have" id="have"></ul>
+      <div class="row"><button id="make">Get my code</button></div>
+    </div>
+    <div id="hasCode" hidden>
+      <p>Write this down or take a screenshot. Your progress saves to it by itself after every game.</p>
+      <div class="code" id="code"></div>
+      <div class="row"><button class="alt" id="copy">Copy code</button><button class="alt" id="saveNow">Save now</button></div>
+      <p class="small" id="when"></p>
+    </div>
+    <p class="msg" id="mineMsg" role="status"></p>
+  </section>
+
+  <section class="card">
+    <h2>↩️ Restore with a code</h2>
+    <p>Got a code from another phone or browser? Type it here to bring that progress to this one.</p>
+    <input id="in" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="ABCD-2345" aria-label="Progress code">
+    <div class="row"><button id="go">Restore</button></div>
+    <div id="sure" hidden>
+      <p class="msg bad">This replaces the progress on this browser with the saved copy.</p>
+      <div class="row"><button class="warn" id="yes">Yes, restore it</button><button class="alt" id="no">Cancel</button></div>
+    </div>
+    <p class="msg" id="inMsg" role="status"></p>
+    <div class="row" id="after" hidden><a class="btn" href="/">Play Craic the Map</a></div>
+  </section>
+
+  <p class="small">Codes only hold your game progress and league player number, nothing personal. Anyone with your code can restore your progress, so keep it to yourself.</p>
+</main>
+<script src="/progress.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const J = (o, k) => { try { return JSON.parse(o[k]); } catch (e) { return null; } };
+  const LV = ["Tosaitheoir", "Foghlaimeoir", "Dalta", "Scoláire", "Cainteoir", "Gaeilgeoir", "Seanchaí", "File", "Ollamh", "Ardollamh"];
+
+  // A short list of what a set of saved data holds, game by game.
+  function summary(d) {
+    const out = [];
+    const craic = J(d, "craicthemap.v2");
+    if (craic && craic.hist) { const n = Object.keys(craic.hist).length; if (n) out.push(["🗺️ Craic the Map", n + " game" + (n === 1 ? "" : "s")]); }
+    const focal = J(d, "cuplafocal.v1");
+    if (focal && focal.lv) out.push(["🗣️ Cúpla Focal", "Level " + focal.lv.n + " · " + (LV[focal.lv.n - 1] || "")]);
+    else if (focal && focal.stats) out.push(["🗣️ Cúpla Focal", (focal.stats.played || 0) + " games"]);
+    [["meas.v1", "📏 Meas"], ["gander.v1", "👀 Have a Gander"], ["spottheball.v4", "⚽ Spot the Ball"]].forEach(([k, name]) => {
+      const s = J(d, k); if (s && s.stats && s.stats.played) out.push([name, s.stats.played + " game" + (s.stats.played === 1 ? "" : "s")]);
+    });
+    if (d["pennedin.v1"]) out.push(["🐑 Penned In", "saved"]);
+    if (d["ceathrar.v1"]) out.push(["🧩 Ceathrar", "saved"]);
+    const p = J(d, "craic-player-v1");
+    if (p && p.county) out.push(["🏆 League county", p.county === "Londonderry" ? "Derry" : p.county]);
+    return out;
+  }
+  const list = rows => rows.length ? rows.map(([a, b]) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join("") : `<li><span>Nothing saved on this browser yet.</span></li>`;
+
+  function showMine() {
+    const c = Progress.code();
+    $("noCode").hidden = !!c; $("hasCode").hidden = !c;
+    if (c) {
+      $("code").textContent = Progress.pretty(c);
+      let m = {}; try { m = JSON.parse(localStorage.getItem("craic-progress-v1")) || {}; } catch (e) { }
+      $("when").textContent = m.lost ? "We couldn't find this code on the server. Get a new one below." : m.at ? "Last saved " + new Date(m.at).toLocaleString("en-IE", { dateStyle: "medium", timeStyle: "short" }) + "." : "";
+      if (m.lost) { $("noCode").hidden = false; }
+    } else {
+      $("have").innerHTML = list(summary(Progress.snapshot()));
+    }
+  }
+  function say(id, txt, ok) { const el = $(id); el.textContent = txt; el.className = "msg " + (ok ? "ok" : "bad"); }
+
+  $("make").onclick = async () => {
+    $("make").disabled = true;
+    try { await Progress.create(); say("mineMsg", "Done. Your progress is saved to this code.", true); showMine(); }
+    catch (e) { say("mineMsg", e.message || "Couldn't save just now. Try again.", false); }
+    $("make").disabled = false;
+  };
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(Progress.pretty(Progress.code())); say("mineMsg", "Copied.", true); } catch (e) { say("mineMsg", "Couldn't copy. Write it down instead.", false); }
+  };
+  $("saveNow").onclick = async () => { await Progress.sync(0); showMine(); say("mineMsg", "Saved.", true); };
+
+  $("in").addEventListener("input", e => {
+    let t = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    e.target.value = t.length > 4 ? t.slice(0, 4) + "-" + t.slice(4) : t;
+    $("sure").hidden = true; $("inMsg").textContent = "";
+  });
+  $("go").onclick = () => {
+    const t = $("in").value.replace(/-/g, "");
+    if (t.length !== 8) return say("inMsg", "Codes are 8 letters and numbers, like ABCD-2345.", false);
+    if (Progress.code() === t) return say("inMsg", "That's this browser's own code, so it's already up to date.", true);
+    const here = summary(Progress.snapshot());
+    if (!here.length) return doRestore(t);   // nothing to lose here, so no need to ask
+    $("sure").hidden = false;
+  };
+  $("no").onclick = () => { $("sure").hidden = true; };
+  $("yes").onclick = () => doRestore($("in").value.replace(/-/g, ""));
+
+  async function doRestore(code) {
+    $("sure").hidden = true; $("go").disabled = true;
+    try {
+      const r = await Progress.restore(code);
+      const rows = summary(r.data);
+      $("inMsg").innerHTML = `<span>Restored! Maith thú.</span><ul class="have">${list(rows)}</ul>`;
+      $("inMsg").className = "msg ok";
+      $("after").hidden = false;
+      showMine();
+    } catch (e) { say("inMsg", e.message || "Couldn't restore just now. Try again.", false); }
+    $("go").disabled = false;
+  }
+
+  // ?code=ABCD2345 fills the box (for a link sent to yourself)
+  const q = new URLSearchParams(location.search).get("code");
+  if (q) { $("in").value = q; $("in").dispatchEvent(new Event("input")); }
+  showMine();
+})();
+</script>
+</body>
+</html>

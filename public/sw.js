@@ -8,7 +8,7 @@
      and refresh in the background.
    - Map tiles and other sites are left to the browser.
    Bump VERSION to clear old caches. */
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = "craic-pages-" + VERSION;
 const ASSETS = "craic-assets-" + VERSION;
 const MAX_ASSETS = 160;

@@ -14,6 +14,73 @@
 */
 (function () {
   const KEY = "craic-suite-v1";
+  const YLT_KEY = "ylt-challenge-v1";
+  const YLT_NAME_KEY = "ylt-player-name-v1";
+  const ALLOWED_YLT = /^https:\/\/yule-love-this\.onrender\.com\/|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
+
+  function captureYLT() {
+    try {
+      const sp = new URLSearchParams(location.search);
+      const tok = sp.get("ylt");
+      const ret = sp.get("ylt_ret");
+      if (tok && ret && /^[A-Za-z0-9_-]{12,32}$/.test(tok) && ALLOWED_YLT.test(ret)) {
+        sessionStorage.setItem(YLT_KEY, JSON.stringify({ token: tok, ret: ret.replace(/\/$/, ""), day: TODAY }));
+      }
+    } catch (e) { }
+  }
+  function getYLT() {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(YLT_KEY));
+      if (raw && raw.day === TODAY && raw.token && raw.ret && ALLOWED_YLT.test(raw.ret + "/")) return raw;
+    } catch (e) { }
+    return null;
+  }
+  function yltCardHTML(id, score) {
+    const ch = getYLT();
+    if (!ch || typeof score !== "number" || !isFinite(score)) return "";
+    let saved = "";
+    try { saved = localStorage.getItem(YLT_NAME_KEY) || ""; } catch (e) { }
+    const sc = Math.round(score);
+    return `<div class="suite-ylt" id="suiteYlt">
+      <div class="suite-ylt-h">🏆 WhatsApp Group Challenge</div>
+      <p class="suite-foot" style="margin:2px 0 8px">Post your <b>${fmt(sc)} pts</b> straight to the group leaderboard:</p>
+      <div class="suite-ylt-row">
+        <input id="suiteYltName" type="text" maxlength="40" placeholder="Your name" value="${esc(saved)}">
+        <button class="suite-btn" id="suiteYltPost" type="button" style="flex:0 0 auto;min-height:42px;padding:8px 14px;font-size:15px">Post score</button>
+      </div>
+      <p class="suite-foot" id="suiteYltMsg" style="margin:6px 0 0"></p>
+      <a class="suite-foot" href="${esc(ch.ret + "?ylt_score=" + sc)}" style="display:inline-block;margin-top:4px;color:inherit">Open leaderboard without posting →</a>
+    </div>`;
+  }
+  function wireYLT(body, score) {
+    const ch = getYLT();
+    const btn = body.querySelector("#suiteYltPost");
+    if (!ch || !btn) return;
+    const inp = body.querySelector("#suiteYltName");
+    const msg = body.querySelector("#suiteYltMsg");
+    const sc = Math.round(Number(score) || 0);
+    btn.onclick = async () => {
+      const name = (inp.value || "").trim();
+      if (!name) { msg.textContent = "Enter your name first."; inp.focus(); return; }
+      btn.disabled = true; btn.textContent = "Posting…"; msg.textContent = "";
+      try {
+        localStorage.setItem(YLT_NAME_KEY, name);
+        const res = await fetch(ch.ret + "/score", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, score: sc })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not post score.");
+        msg.textContent = "✅ Posted! Opening leaderboard…";
+        try { sessionStorage.removeItem(YLT_KEY); } catch (e) { }
+        setTimeout(() => { location.href = ch.ret; }, 650);
+      } catch (e) {
+        msg.textContent = "Couldn't post automatically — tap below to submit on the leaderboard.";
+        btn.disabled = false; btn.textContent = "Post score";
+      }
+    };
+  }
   const GAMES = {
     craic: { icon: "🗺️", name: "Craic the Map", url: "/", blurb: "our daily map game. Five places around Ireland, tap the map where you think each one is. Closest wins." },
     meas: { icon: "📏", name: "Meas", url: "/meas/", blurb: "our daily numbers game. Five Irish numbers, from a county's population to how much rain falls on Ireland in a year. Get closest without looking it up." },
@@ -88,7 +155,11 @@
 .suite-list li{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line,#d5e0d2)}
 .suite-list b{font-weight:800}
 .suite-foot{font-size:13px;color:var(--soft,#4d6359);margin-top:10px}
-a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:999px;padding:6px 14px;min-height:40px;background:var(--good,#2f9e55);color:#fff;font:800 14px Figtree,sans-serif;text-decoration:none}`;
+a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:999px;padding:6px 14px;min-height:40px;background:var(--good,#2f9e55);color:#fff;font:800 14px Figtree,sans-serif;text-decoration:none}
+.suite-ylt{margin:0 0 14px;padding:12px;border-radius:12px;border:1px solid var(--good,#2f9e55);background:rgba(47,158,85,.08);text-align:center}
+.suite-ylt-h{font-weight:800;font-size:15px}
+.suite-ylt-row{display:flex;gap:8px;align-items:center}
+.suite-ylt-row input{flex:1;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid var(--line,#d5e0d2);font:600 15px Figtree,sans-serif;background:var(--panel,#fff);color:var(--ink,#10231f)}`;
     document.head.appendChild(st);
   }
 
@@ -114,7 +185,8 @@ a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radi
   // At most one extra line under the pop-up's buttons: the install offer if it's due, otherwise the backup link
   const installOffer = () => (window.PWA ? window.PWA.offerHTML() : "") || backupLink();
   // Until the player has a progress code, a quiet link to /progress/ (progress.js)
-  const backupLink = () => (window.Progress && !window.Progress.code() ? `<p class="suite-foot"><a href="/progress/" style="color:inherit">💾 Keep your levels and streaks safe with a progress code</a></p>` : "");
+  const backupLink = () => (window.Progress && !window.Progress.code() ? `<p class="suite-foot"><a href="/progress/" style="color:inherit">💾 Keep your levels and streaks safe with a progress code</a></p>` : "")
+    + (getYLT() ? "" : `<p class="suite-foot" style="margin-top:6px"><a href="https://yule-love-this.onrender.com/create?cat=groups" target="_blank" rel="noopener" style="color:inherit">👥 Challenge your WhatsApp group →</a></p>`);
 
   function show(id) {
     css();
@@ -128,13 +200,15 @@ a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radi
       document.addEventListener("keydown", e => { if (e.key === "Escape" && !ov.hidden) close(); });
     }
     const body = document.getElementById("suiteBody");
-    body.innerHTML = popHTML(id, s);
+    const lastScore = (s.scores && s.scores[id] != null) ? s.scores[id] : null;
+    body.innerHTML = yltCardHTML(id, lastScore) + popHTML(id, s);
     const h = body.querySelector("h2"); if (h) h.id = "suiteH";
     ov.hidden = false;
     document.getElementById("suiteX").onclick = close;
     const later = document.getElementById("suiteLater"); if (later) later.onclick = close;
     const copy = document.getElementById("suiteCopy");
     if (copy) copy.onclick = () => { try { navigator.clipboard.writeText(shareText(s)); copy.textContent = "Copied!"; } catch (e) { } };
+    wireYLT(body, lastScore);
     if (window.PWA) window.PWA.wire(body);
     const first = body.querySelector("a.suite-btn"); if (first) first.focus();
   }
@@ -147,6 +221,7 @@ a.suite-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radi
     fn();
   }
 
+  captureYLT();
   window.Suite = {
     GAMES,
     mark(id, score) { record(id, score); },

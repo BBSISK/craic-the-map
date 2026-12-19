@@ -46,7 +46,7 @@ window.PLACES_RAW=[
 ["Lough Gur", "lake", 5, 52.5236, -8.5258, "Limerick", "Loch Goir", "A horseshoe lake ringed by Neolithic sites and the Grange stone circle.", "Loch Goir is an old name whose meaning is uncertain."],
 ["Hook Lighthouse", "history", 5, 52.1238, -6.9294, "Wexford", "Teach Solais Rinn Duáin", "One of the oldest working lighthouses in the world, about 800 years.", "Rinn Duáin means 'Dubhán's headland', after the monk who first lit a fire here."],
 ["Beaghmore", "history", 5, 54.7017, -6.9361, "Tyrone", "An Bheitheach Mhór", "Seven Bronze Age stone circles found under the bog.", "An Bheitheach Mhór means 'the big birch wood'."],
-["Staigue Fort", "history", 5, 51.8053, -10.0164, "Kerry", "Cathair Steige", "A drystone ring fort with walls 5 m high.", "Cathair Steige means 'fort of the stéig', a strip of land or path."],
+["Staigue Fort", "history", 5, 51.8053, -10.0164, "Kerry", "Cathair na Stéige", "A drystone ring fort with walls 5 m high.", "Cathair na Stéige means 'fort of the stéig', a strip of land or path."],
 ["Loughcrew", "history", 5, 53.7444, -7.1128, "Meath", "Loch Craobh", "Hilltop passage tombs lit by the equinox sunrise.", "Loch Craobh means 'lake of the branch'. The hills are Sliabh na Caillí, 'the hag's mountain'."],
 ["Tory Island", "nature", 5, 55.265, -8.23, "Donegal", "Toraigh", "A remote Gaeltacht island that still names its own king.", "Toraigh means 'place of tors', for its rocky towers."],
 ["Belmullet", "town", 5, 54.225, -9.9906, "Mayo", "Béal an Mhuirthead", "Gateway to the Mullet peninsula, facing the Atlantic.", "Béal an Mhuirthead means 'mouth of the Mullet', the narrow neck onto the peninsula."],
@@ -92,7 +92,7 @@ window.PLACES_RAW=[
 ["Timahoe Round Tower", "history", 4, 52.9604, -7.2036, "Laois", "Teach Mochua", "A 12th-century round tower with a richly carved Romanesque doorway.", "Teach Mochua means 'Mochua's house', after the monastery's founder."],
 ["Ballyshannon", "town", 4, 54.502, -8.1898, "Donegal", "Béal Átha Seanaidh", "One of Ireland's oldest towns, on the Erne; Rory Gallagher grew up here.", "Béal Átha Seanaidh means 'mouth of Seanach's ford'."],
 ["Strokestown Park", "history", 4, 53.7765, -8.0978, "Roscommon", "Béal na mBuillí", "A big house that is now Ireland's National Famine Museum.", "Béal na mBuillí means 'ford-mouth of the blows', which gave the English name."],
-["Drombeg Stone Circle", "history", 5, 51.5646, -9.087, "Cork", "Droim Beag", "A stone circle aligned to the winter solstice sunset.", "Droim Beag means 'little ridge'."],
+["Drombeg Stone Circle", "history", 5, 51.5646, -9.087, "Cork", "Liagchiorcal an Droma Bhig", "A stone circle aligned to the winter solstice sunset.", "Liagchiorcal an Droma Bhig means 'stone circle of Droim Beag', the 'little ridge'."],
 ["Glencolmcille", "town", 5, 54.708, -8.733, "Donegal", "Gleann Cholm Cille", "A Gaeltacht village at the end of the road in south-west Donegal.", "Gleann Cholm Cille means 'Colm Cille's glen', after St Columba."],
 ["Graiguenamanagh", "town", 5, 52.541, -6.9545, "Kilkenny", "Gráig na Manach", "A Barrow river town grown up around Duiske Abbey.", "Gráig na Manach means 'village of the monks'."],
 ["Moone High Cross", "history", 5, 52.9794, -6.8252, "Kildare", "Maoin", "A tall, slim granite high cross with almost cartoon-like carved figures.", "Maoin is an old name whose meaning is uncertain."],
@@ -247,7 +247,7 @@ window.PLACES_RAW=[
 ];
 /* Bonus round pool: very hard places. [English, lat, lon, county, Irish, fact, name meaning] */
 window.BONUS_RAW=[
-["Lough Ouler", 53.0466, -6.3816, "Wicklow", "Loch Iolair", "The heart-shaped lake on Tonelagee mountain.", "Loch Iolair means 'lake of the eagle'."],
+["Lough Ouler", 53.0466, -6.3816, "Wicklow", "Loch Iolar", "The heart-shaped lake on Tonelagee mountain.", "Loch Iolar means 'lake of the eagle'."],
 ["Gougane Barra", 51.8392, -9.3186, "Cork", "Guagán Barra", "St Finbarr's hermitage on an island in a mountain lake, the source of the Lee.", "Guagán Barra means 'Barra's rocky recess', after St Finbarr."],
 ["Inishmurray", 54.4316, -8.6583, "Sligo", "Inis Muirígh", "An abandoned island with an early monastery inside a massive stone cashel.", "Inis Muirígh means 'Muireadhach's island'."],
 ["Mweelrea", 53.6372, -9.8303, "Mayo", "Cnoc Maol Réidh", "The highest mountain in Connacht, rising straight from Killary Harbour.", "Cnoc Maol Réidh means 'bald, smooth hill'."],
@@ -273,7 +273,7 @@ window.BONUS_RAW=[
 ["Hill of Allen", 53.238, -6.865, "Kildare", "Almhain", "Legendary seat of Fionn mac Cumhaill and the Fianna.", "Almhain is an old name of uncertain meaning, possibly 'white' or 'bright'."],
 ["Ardmore", 51.948, -7.726, "Waterford", "Aird Mhór", "St Declan's monastery, said to be older than St Patrick's mission.", "Aird Mhór means 'great height'."],
 ["Slieve Donard", 54.18, -5.921, "Down", "Sliabh Dónairt", "The highest peak in Ulster, where the Mournes sweep down to the sea.", "Sliabh Dónairt means 'Domangart's mountain', after a follower of St Patrick."],
-["Holycross Abbey", 52.639, -7.869, "Tipperary", "Mainistir na Croiche", "A Cistercian abbey built to hold a relic of the True Cross.", "Mainistir na Croiche means 'abbey of the cross'."],
+["Holycross Abbey", 52.639, -7.869, "Tipperary", "Mainistir na Croiche Naoimh", "A Cistercian abbey built to hold a relic of the True Cross.", "Mainistir na Croiche Naoimh means 'abbey of the holy cross'."],
 ["Glencar Waterfall", 54.341, -8.367, "Leitrim", "Eas Ghleann an Chairthe", "A waterfall that inspired Yeats's 'The Stolen Child'.", "Gleann an Chairthe means 'glen of the standing stone'."],
 ["Rathlin Island", 55.288, -6.205, "Antrim", "Reachlainn", "Robert the Bruce is said to have hidden in a cave here and watched a spider.", "Reachlainn is an ancient name of uncertain meaning."],
 ["Corlea Trackway", 53.616, -7.864, "Longford", "Bóthar Chorr Liath", "An oak road built across the bog in 148 BC.", "Corr Liath means 'grey round hill'."],

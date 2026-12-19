@@ -37,9 +37,10 @@ const PLAYED = {
 };
 
 /* From game 20 a place can come back after MAX_WINDOW days, and each pool is picked from at random
-   rather than "never used first", so the well-known original places mix back in with the newer ones. */
+   rather than "never used first", so the well-known places mix back in with the newer ones. */
 const MAX_WINDOW = 14;
-const NEWER_PENALTY = 0.1; // newer places make up about 3 in 10 picks instead of half
+const OBSCURE_BATCH = 14; // start day of the big Dec 2026 batch (services, small lighthouses, county grounds)
+const OBSCURE_PENALTY = 0.1; // so that batch comes up less often than the better-known places
 
 function rng(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 const mix = n => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return (h % 2147483646) + 1; };
@@ -62,9 +63,9 @@ function makeSchedule(placesRaw, bonusRaw) {
     const r = rng(mix(d)), used = new Set(), out = [], win = windowAt(d);
     for (const pool of pools) {
       const ok = pool.filter(p => p.from <= d && !(last.get(p.en) > d - win - 1));
-      /* a daily shuffle of everything allowed today, with a head start for the better-known original
-         places (no start day) over the later, more obscure batch */
-      const ranked = ok.map(p => [r() + (p.from > 1 ? NEWER_PENALTY : 0), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      /* a daily shuffle of everything allowed today, with a head start for the better-known places
+         over the obscure day-14 batch */
+      const ranked = ok.map(p => [r() + (p.from === OBSCURE_BATCH ? OBSCURE_PENALTY : 0), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
       const choice = ranked.slice(0, SLACK + 1);
       const p = choice.find(p => !used.has(p.cat)) || choice[0];
       used.add(p.cat); out.push(p);

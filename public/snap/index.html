@@ -57,6 +57,9 @@ a{color:inherit}
 .chip:disabled{opacity:.45;cursor:default}
 
 .hud{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
+.pack-switch{display:inline-flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;margin:0 0 8px}
+.pack-switch a{text-decoration:none;font:700 13px Figtree,sans-serif;padding:5px 12px;border-radius:999px;color:var(--soft);display:inline-flex;align-items:center;gap:4px}
+.pack-switch a.on{background:var(--ink);color:var(--bg)}
 .pips{display:flex;gap:5px;align-items:center}
 .pips i{width:22px;height:7px;border-radius:4px;background:var(--line);display:block;transition:background .2s}
 .pips i.done{background:var(--good)}
@@ -156,9 +159,10 @@ footer{color:var(--soft);font:600 12px Figtree,sans-serif;text-align:center;padd
 <body>
 <div class="app">
 <header>
-  <h1>Snap-the-<b>Map</b><small>Fit Irish counties · a <a href="/" style="color:inherit">Craic the Map</a> game</small></h1>
+  <h1>Snap-the-<b>Map</b><small id="subTitle">Fit Irish counties · a <a href="/" style="color:inherit">Craic the Map</a> game</small></h1>
   <div class="meta"><button class="chip" id="navLeague">🏆 County</button><button class="chip" id="navFamily">👥 Family</button><button class="chip" id="helpBtn">How to play</button></div>
 </header>
+<nav class="pack-switch" aria-label="Choose map pack"><a href="/snap/" id="packIe">🇮🇪 Ireland</a><a href="/snap/?pack=eu" id="packEu">🇪🇺 Western Europe</a></nav>
 <main id="main"><div class="card" style="text-align:center;padding:30px 16px">Loading the map…</div></main>
 <footer>A new jigsaw every day at midnight · <span id="dayLab"></span></footer>
 </div>
@@ -197,28 +201,73 @@ const LEVEL_META = [
   { name: "Blind Drop",      desc: "Ghost outline · place by shape",  scaffold: "ghost",    rotateCount: 1, flipCount: 1, mode: "free" }
 ];
 
-const MAP_PACK = {
-  id: "ie",
-  name: "Ireland",
-  url: "/counties.json",
-  label: "county",
-  provVar: {
-    Leinster: "var(--p-leinster)",
-    Munster: "var(--p-munster)",
-    Connacht: "var(--p-connacht)",
-    Ulster: "var(--p-ulster)"
+const PACKS = {
+  ie: {
+    id: "ie",
+    name: "Ireland",
+    url: "/counties.json",
+    key: "snapthemap.v1",
+    label: "county",
+    labels: "counties",
+    groupWord: "province",
+    groupWords: "provinces",
+    centerLat: 53.4,
+    isLeaguePack: true,
+    groups: ["Leinster", "Munster", "Connacht", "Ulster"],
+    provVar: {
+      Leinster: "var(--p-leinster)",
+      Munster: "var(--p-munster)",
+      Connacht: "var(--p-connacht)",
+      Ulster: "var(--p-ulster)"
+    },
+    provStroke: {
+      Leinster: "var(--p-leinster-stroke)",
+      Munster: "var(--p-munster-stroke)",
+      Connacht: "var(--p-connacht-stroke)",
+      Ulster: "var(--p-ulster-stroke)"
+    },
+    km: { l5Full: 15, l5Zero: 150, be: 55, zero: 130 }
   },
-  provStroke: {
-    Leinster: "var(--p-leinster-stroke)",
-    Munster: "var(--p-munster-stroke)",
-    Connacht: "var(--p-connacht-stroke)",
-    Ulster: "var(--p-ulster-stroke)"
+  eu: {
+    id: "eu",
+    name: "Western Europe",
+    url: "/snap/maps/europe.json",
+    key: "snapthemap.eu.v1",
+    label: "country",
+    labels: "countries",
+    groupWord: "region",
+    groupWords: "regions",
+    centerLat: 53.0,
+    isLeaguePack: false,
+    groups: ["Atlantic", "Nordic", "Central", "Mediterranean"],
+    provVar: {
+      Atlantic: "var(--p-connacht)",
+      Nordic: "var(--p-ulster)",
+      Central: "var(--p-leinster)",
+      Mediterranean: "var(--p-munster)"
+    },
+    provStroke: {
+      Atlantic: "var(--p-connacht-stroke)",
+      Nordic: "var(--p-ulster-stroke)",
+      Central: "var(--p-leinster-stroke)",
+      Mediterranean: "var(--p-munster-stroke)"
+    },
+    km: { l5Full: 110, l5Zero: 950, be: 340, zero: 820 }
   }
 };
+const activePackId = new URLSearchParams(location.search).get("pack")==="eu" ? "eu" : "ie";
+const MAP_PACK = PACKS[activePackId];
+SCORING.level5FullKm = MAP_PACK.km.l5Full;
+SCORING.level5ZeroKm = MAP_PACK.km.l5Zero;
+SCORING.bonusBreakEvenKm = MAP_PACK.km.be;
+SCORING.bonusZeroKm = MAP_PACK.km.zero;
 
 const $=id=>document.getElementById(id);
-const GAME_URL=location.origin+"/snap/";
-const KEY="snapthemap.v1";
+const GAME_URL=location.origin+"/snap/"+(activePackId==="eu"?"?pack=eu":"");
+const KEY=MAP_PACK.key;
+$("packIe").classList.toggle("on", activePackId==="ie");
+$("packEu").classList.toggle("on", activePackId==="eu");
+$("subTitle").innerHTML=(activePackId==="eu"?"Fit Western Europe":"Fit Irish counties")+` · a <a href="/" style="color:inherit">Craic the Map</a> game`;
 const DAY1=new Date(2026,11,20);
 const today=new Date(); today.setHours(0,0,0,0);
 const dayNo=Math.max(1,Math.round((today-DAY1)/864e5)+1);
@@ -255,7 +304,7 @@ function ringCentroid(ring,proj){
   return [sx/ring.length,sy/ring.length];
 }
 function buildMap(geo){
-  const cosLat=Math.cos(53.4*Math.PI/180);
+  const cosLat=Math.cos(MAP_PACK.centerLat*Math.PI/180);
   let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
   const rawBounds=pt=>{const x=pt[0]*cosLat,y=-pt[1];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y};
   geo.features.forEach(f=>{
@@ -468,7 +517,7 @@ function excludedProvinces(name, hintLv){
   if(!hintLv || hintLv<=0) return [];
   const c=MAP.counties.get(name);
   if(!c) return [];
-  const others=["Leinster","Munster","Connacht","Ulster"].filter(p=>p!==c.p);
+  const others=MAP_PACK.groups.filter(p=>p!==c.p);
   const seed=dayNo*3001 + name.length*17 + name.charCodeAt(0);
   const shuffled=shuffle(others, rng(seed));
   return hintLv>=2 ? shuffled : shuffled.slice(0,2);
@@ -484,9 +533,9 @@ function hintPiece(name){
   if(lv>=2){
     hintFlash={ name, level: st.hints[name] };
     if(st.hints[name]===1){
-      toast(`Hint 1: 2 provinces ruled out (−${Math.round(SCORING.hint1CostPctLv3*100)}%)`, 2300);
+      toast(`Hint 1: 2 ${MAP_PACK.groupWords} ruled out (−${Math.round(SCORING.hint1CostPctLv3*100)}%)`, 2300);
     }else{
-      toast(`Hint 2: Only 1 province left (−${Math.round(SCORING.hint2CostPctLv3*100)}% total)`, 2300);
+      toast(`Hint 2: Only 1 ${MAP_PACK.groupWord} left (−${Math.round(SCORING.hint2CostPctLv3*100)}% total)`, 2300);
     }
   }else if(st.hints[name]===1){
     hintFlash={ name, level: 1 };
@@ -708,8 +757,10 @@ function finishDay(){
     const pb=JSON.parse(localStorage.getItem(KEY+".pb")||"{}");
     if(!(pb.best>=t)) localStorage.setItem(KEY+".pb", JSON.stringify({ best:t, day:TODAY }));
   }catch(e){}
-  if(window.Leagues) Leagues.submitScore({ score:t, base }, { promptCounty:true });
-  if(window.Suite) Suite.finish("snap", t);
+  if(MAP_PACK.isLeaguePack){
+    if(window.Leagues) Leagues.submitScore({ score:t, base }, { promptCounty:true });
+    if(window.Suite) Suite.finish("snap", t);
+  }
 }
 function pbDay(){ try{ return JSON.parse(localStorage.getItem(KEY+".pb")||"{}").day; }catch(e){ return null; } }
 
@@ -887,7 +938,7 @@ function render(){
   const selHint=selected ? (st.hints[selected]||0) : 0;
   const selClue=selected && selHint>=1
     ? (lv>=2
-        ? (selHint>=2 ? "3 provinces ruled out" : "2 provinces ruled out")
+        ? (selHint>=2 ? `3 ${MAP_PACK.groupWords} ruled out` : `2 ${MAP_PACK.groupWords} ruled out`)
         : `${MAP.counties.get(selected).p} · starts with "${MAP.counties.get(selected).label[0]}"`)
     : "";
   const hintBtnLabel=lv>=2
@@ -959,21 +1010,17 @@ function render(){
 
 /* ---------- help sheet ---------- */
 function help(){
+  const legendHTML=MAP_PACK.groups.map(g=>`<span><i style="background:${MAP_PACK.provVar[g]}"></i>${esc(g)}</span>`).join("");
   openSheet(`<h2>How to play Snap-the-Map</h2>
-  <p>Put <b>Irish counties</b> back where they belong across five trickier levels, plus an optional <b>3-piece Bonus round</b>.</p>
+  <p>Put <b>${activePackId==="eu"?"Western European countries":"Irish counties"}</b> back where they belong across five trickier levels, plus an optional <b>3-piece Bonus round</b>.</p>
   <ul>
     <li><b>Drag</b> a piece onto the map — or <b>tap a piece</b> in the tray, then <b>tap the map</b>.</li>
-    <li>From Level 3 on, some pieces start <b>rotated</b>. Tap the piece again or press <b>↻ Rotate</b> until it's upright before snapping it in.</li>
+    <li>Use <b>↻ Rotate</b> and <b>↔ Flip</b> to turn pieces upright before snapping them in.</li>
     <li>Your <b>first wrong drop</b> on any piece is free. Later misses take a small deduction.</li>
-    <li>Stuck? Use <b>Hint 1</b> (province + first letter) or <b>Hint 2</b> (target area).</li>
+    <li>From <b>Level 3+</b>, hints rule out wrong ${MAP_PACK.groupWords} instead of naming the ${MAP_PACK.label}.</li>
   </ul>
-  <div class="legend">
-    <span><i style="background:var(--p-leinster)"></i>Leinster</span>
-    <span><i style="background:var(--p-munster)"></i>Munster</span>
-    <span><i style="background:var(--p-connacht)"></i>Connacht</span>
-    <span><i style="background:var(--p-ulster)"></i>Ulster</span>
-  </div>
-  <p style="font-size:14px;color:var(--soft)">Levels: <b>3</b> (colours) · <b>2</b> (rotate &amp; flip) · <b>2</b> (scrambled) · <b>1</b> (no inner borders) · <b>1</b> (blind drop) = <b>1,000 pts</b>.<br>Bonus: <b>3 mirrored &amp; resized</b> counties — <b>×0.50 to ×1.50</b> jeopardy multiplier (max <b>1,500</b>).</p>
+  <div class="legend">${legendHTML}</div>
+  <p style="font-size:14px;color:var(--soft)">Levels: <b>3</b> (colours) · <b>2</b> (rotate &amp; flip) · <b>2</b> (no inner borders) · <b>1</b> (open map) · <b>1</b> (blind drop) = <b>1,000 pts</b>.<br>Bonus: <b>3 mirrored &amp; resized</b> ${MAP_PACK.labels} — <b>×0.50 to ×1.50</b> jeopardy multiplier (max <b>1,500</b>).</p>
   <p><button class="btn" id="go">Let's go</button></p>`);
   $("go").onclick=closeSheet;
 }
@@ -997,10 +1044,10 @@ fetch(MAP_PACK.url).then(r=>r.json()).then(geo=>{
     const left=DAILY.bonus.items.filter(n=>!st.bonusPlaced.includes(n));
     selected=left[0]||null;
   }
-  if(st.phase==="done" && window.Suite) Suite.mark("snap", totalScore());
+  if(st.phase==="done" && MAP_PACK.isLeaguePack && window.Suite) Suite.mark("snap", totalScore());
   render();
   if(!st.seenHelp) help();
-  if(window.Leagues){
+  if(MAP_PACK.isLeaguePack && window.Leagues){
     Leagues.init({
       game:"snap",
       getTodayScore:()=>st.phase==="done"?{score:totalScore(),base:baseScore()}:null,

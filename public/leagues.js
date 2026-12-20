@@ -11,9 +11,10 @@
     gander: { icon: "👀", name: "Have a Gander", url: "/gander/", max: 1000, threshold: 550 },
     spot: { icon: "⚽", name: "Spot the Ball", url: "/spot/", max: 1000, threshold: 550 },
     penned: { icon: "🐑", name: "Penned In", url: "/penned/", max: 1000, threshold: 550 },
-    ceathrar: { icon: "🧩", name: "Ceathrar", url: "/ceathrar/", max: 1000, threshold: 550 }
+    ceathrar: { icon: "🧩", name: "Ceathrar", url: "/ceathrar/", max: 1000, threshold: 550 },
+    snap: { icon: "🗾", name: "Snap-the-Map", url: "/snap/", max: 1500, threshold: 550 }
   };
-  const GAME_KEYS = ["craic", "meas", "focal", "gander", "spot", "penned", "ceathrar"];
+  const GAME_KEYS = ["craic", "meas", "focal", "gander", "snap", "penned", "ceathrar"];
   const PROV = {
     Leinster: ["Carlow", "Dublin", "Kildare", "Kilkenny", "Laois", "Longford", "Louth", "Meath", "Offaly", "Westmeath", "Wexford", "Wicklow"],
     Munster: ["Clare", "Cork", "Kerry", "Limerick", "Tipperary", "Waterford"],

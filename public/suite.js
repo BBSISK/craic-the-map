@@ -86,11 +86,11 @@
     meas: { icon: "📏", name: "Meas", url: "/meas/", blurb: "our daily numbers game. Five Irish numbers, from a county's population to how much rain falls on Ireland in a year. Get closest without looking it up." },
     focal: { icon: "🗣️", name: "Cúpla Focal", url: "/focal/", blurb: "our daily word game. Five Irish words, easy to hard. Guess what each one means in English, with clues if you need them." },
     gander: { icon: "👀", name: "Have a Gander", url: "/gander/", blurb: "our daily landmark game. A famous landmark hides under 16 tiles and one lifts every 5 seconds. Name it early for more points." },
-    spot: { icon: "⚽", name: "Spot the Ball", url: "/spot/", blurb: "our daily football game. The ball has been taken out of five real match photos. Tap where you think it was. Closest wins." },
     penned: { icon: "🐑", name: "Penned In", url: "/penned/", blurb: "our daily logic puzzle. Put one sheep in every row, column and stone-walled field, with no two sheep touching." },
-    ceathrar: { icon: "🧩", name: "Ceathrar", url: "/ceathrar/", blurb: "our daily groups game. Sixteen Irish words and names hide four groups of four. Watch out for red herrings." }
+    ceathrar: { icon: "🧩", name: "Ceathrar", url: "/ceathrar/", blurb: "our daily groups game. Sixteen Irish words and names hide four groups of four. Watch out for red herrings." },
+    snap: { icon: "🗾", name: "Snap-the-Map", url: "/snap/", blurb: "our daily Irish jigsaw. Fit Irish counties across five trickier levels, plus a mirrored bonus round." }
   };
-  const SIDE = ["meas", "focal", "gander", "spot", "penned", "ceathrar"];
+  const SIDE = ["meas", "focal", "gander", "snap", "penned", "ceathrar"];
   const ALL = ["craic"].concat(SIDE);
 
   const pad = n => String(n).padStart(2, "0");

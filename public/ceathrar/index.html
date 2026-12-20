@@ -144,7 +144,7 @@ function revealRest(){sel=[];for(let g=0;g<4;g++)if(!st.found.includes(g)){st.fo
   st.lost=true;st.done=true;save();finishDay();draw()}
 function emoLine(){return st.guesses.filter(g=>g.g!==-2).map(g=>g.g>=0?EMO[g.g]:"❌").join("")}
 function shareText(){const tag=window.Leagues?Leagues.shareTag():"";return `${emoLine()}\n🏆 ${score().toLocaleString("en-IE")}/1,000${tag?" · "+tag:""}\n${GAME_URL}`}
-const OTHERS=[["/","🗺️ Craic the Map"],["/penned/","🐑 Penned In"],["/focal/","🗣️ Cúpla Focal"],["/meas/","📏 Meas"],["/gander/","👀 Have a Gander"],["/spot/","⚽ Spot the Ball"]].map(([u,t])=>`<a class="chip" href="${u}">${t}</a>`).join("");
+const OTHERS=[["/","🗺️ Craic the Map"],["/penned/","🐑 Penned In"],["/focal/","🗣️ Cúpla Focal"],["/meas/","📏 Meas"],["/gander/","👀 Have a Gander"],["/snap/","🗾 Snap-the-Map"]].map(([u,t])=>`<a class="chip" href="${u}">${t}</a>`).join("");
 const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 function end(){const s=score();const won=!st.lost;
   $("main").innerHTML=`<div class="board">${st.found.map(grpHTML).join("")}</div>

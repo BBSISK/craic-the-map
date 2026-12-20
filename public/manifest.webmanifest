@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Craic the Map · Irish daily games",
   "short_name": "Craic the Map",
-  "description": "Seven Irish daily games: Craic the Map, Meas, Cúpla Focal, Have a Gander, Spot the Ball, Penned In and Ceathrar.",
+  "description": "Seven Irish daily games: Craic the Map, Meas, Cúpla Focal, Have a Gander, Snap-the-Map, Penned In and Ceathrar.",
   "lang": "en-IE",
   "start_url": "/",
   "scope": "/",
@@ -21,8 +21,8 @@
     { "name": "Meas", "short_name": "Meas", "description": "Daily Irish numbers game", "url": "/meas/", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
     { "name": "Cúpla Focal", "short_name": "Cúpla Focal", "description": "Daily Irish word game", "url": "/focal/", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
     { "name": "Have a Gander", "short_name": "Gander", "description": "Daily landmark game", "url": "/gander/", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
-    { "name": "Spot the Ball", "short_name": "Spot the Ball", "description": "Daily football photo game", "url": "/spot/", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
     { "name": "Penned In", "short_name": "Penned In", "description": "Daily sheep logic puzzle", "url": "/penned/", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
-    { "name": "Ceathrar", "short_name": "Ceathrar", "description": "Daily groups-of-four game", "url": "/ceathrar/", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] }
+    { "name": "Ceathrar", "short_name": "Ceathrar", "description": "Daily groups-of-four game", "url": "/ceathrar/", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Snap-the-Map", "short_name": "Snap", "description": "Daily 32-county jigsaw game", "url": "/snap/", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] }
   ]
 }

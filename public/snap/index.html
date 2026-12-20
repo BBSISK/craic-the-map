@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snap-the-Map · a Craic the Map game</title>
+<meta name="description" content="Snap-the-Map: a daily Irish jigsaw puzzle. Fit all 32 counties across five trickier levels, plus a mirrored bonus round.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE a daily Irish jigsaw game, sister to Craic the Map: tactile, crisp, pub-quiz cheek
+   IDEA all 32 counties across 5 levels (10+8+6+5+3), plus a 3-piece mirrored & resized bonus round
+   COLOUR suite palette: grass green, gold, Atlantic sea, flame orange
+   TYPE Uncial Antiqua for the name, Figtree for everything else */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#f4f7ef,#0b1a1c);
+  --ink:light-dark(#10231f,#e8f1ea);
+  --soft:light-dark(#4d6359,#a9bdb3);
+  --panel:light-dark(#ffffff,#132a2c);
+  --tile:light-dark(#e6ede1,#1c3a3b);
+  --line:light-dark(#d5e0d2,#25423f);
+  --sea:#0e4a52;
+  --ocean:light-dark(#dcebed,#0e2c30);
+  --land:light-dark(#edf2e6,#173335);
+  --coast:light-dark(#10231f,#e8f1ea);
+  --slot-bg:light-dark(#ffffff,#0b1f22);
+  --slot-line:light-dark(#0e4a52,#8ec7c2);
+  --inner-line:light-dark(#4d6359,#789690);
+  --hi:#ff6a2b;
+  --good:#2f9e55;
+  --bad:#c8402f;
+  --gold:#e0a400;
+  /* province colours for Level 1 */
+  --p-leinster:light-dark(#b7dfb8,#245e3b);
+  --p-munster:light-dark(#f5d98a,#6e5314);
+  --p-connacht:light-dark(#b4d4ea,#1e5273);
+  --p-ulster:light-dark(#f0bcae,#6e3226);
+  --p-leinster-stroke:light-dark(#246e3b,#7ec894);
+  --p-munster-stroke:light-dark(#9a6f00,#f0c659);
+  --p-connacht-stroke:light-dark(#1f5c82,#7ebde0);
+  --p-ulster-stroke:light-dark(#a13a26,#e89783);
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;touch-action:manipulation}
+.app{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding-block:12px 8px;flex-wrap:wrap}
+h1{font:400 clamp(24px,4vw,34px)/1.05 "Uncial Antiqua",Georgia,serif;margin:0}
+h1 b{color:var(--good);font-weight:400}
+h1 small{display:block;font:600 13px Figtree,sans-serif;color:var(--soft);margin-top:2px}
+h2{font:800 22px/1.15 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+a{color:inherit}
+.meta,.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.acts{margin-top:12px}
+.chip{text-decoration:none;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Figtree,sans-serif;cursor:pointer;min-height:36px}
+.chip:disabled{opacity:.45;cursor:default}
+
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
+.pips{display:flex;gap:5px;align-items:center}
+.pips i{width:22px;height:7px;border-radius:4px;background:var(--line);display:block;transition:background .2s}
+.pips i.done{background:var(--good)}
+.pips i.now{background:var(--hi)}
+.pips i.bonus{background:transparent;border:2px solid var(--gold);height:9px;width:24px}
+.pips i.bonus.done{background:var(--gold)}
+.pips i.bonus.now{background:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 35%,transparent)}
+.score-pill{font:800 14px Figtree,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.lvl-bar{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+.lvl-bar b{font:800 15px Figtree,sans-serif}
+.lvl-bar span{font:600 13px Figtree,sans-serif;color:var(--soft)}
+
+.board-wrap{position:relative;background:var(--ocean);border:1px solid var(--line);border-radius:16px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.board-wrap svg{display:block;width:100%;height:auto;max-height:52vh;margin:0 auto}
+.board-wrap.cursor-place svg{cursor:crosshair}
+.county-coast{fill:var(--coast);stroke:var(--coast);stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
+.county-base{stroke:var(--inner-line);stroke-width:1.25;stroke-linejoin:round;transition:fill .25s}
+.county-slot{fill:#ffffff;stroke:var(--inner-line);stroke-width:1.35;stroke-linejoin:round}
+.county-placed{fill:var(--good);stroke:#ffffff;stroke-width:1.3;stroke-linejoin:round;animation:snapPop .35s ease-out}
+.county-placed.bonus-hit{fill:var(--gold);stroke:#2a1d00}
+.county-ghost{fill:none;stroke:var(--coast);stroke-width:1.6;stroke-dasharray:5 4;stroke-linejoin:round;opacity:.7}
+.county-island{fill:var(--land);stroke:var(--coast);stroke-width:2.2;stroke-linejoin:round}
+.county-hint{fill:color-mix(in srgb,var(--hi) 38%,transparent);stroke:var(--hi);stroke-width:2.2;stroke-dasharray:4 2;animation:hintPulse 1.1s ease-in-out infinite}
+.hint-ring{fill:color-mix(in srgb,var(--hi) 18%,transparent);stroke:var(--hi);stroke-width:2;stroke-dasharray:5 4;animation:hintPulse 1.1s ease-in-out infinite}
+.dist-line{stroke:var(--hi);stroke-width:2;stroke-dasharray:4 3}
+.board-badge{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:6px}
+.pill{background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font:700 12px Figtree,sans-serif;color:var(--ink);backdrop-filter:blur(4px)}
+.pill.hint{border-color:var(--hi);color:var(--hi)}
+.pill.bonus{border-color:var(--gold);color:var(--ink);background:color-mix(in srgb,var(--gold) 22%,var(--panel))}
+
+@keyframes snapPop{0%{opacity:.5;transform-origin:center;filter:brightness(1.35)}100%{opacity:1;filter:none}}
+@keyframes hintPulse{0%,100%{opacity:.45}50%{opacity:.95}}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.shake{animation:shake .35s}
+
+.tray-head{display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;font:600 13px Figtree,sans-serif;color:var(--soft)}
+.tray{display:flex;justify-content:center;gap:10px;min-height:92px;flex-wrap:wrap}
+.piece{position:relative;flex:0 1 clamp(88px,28vw,122px);aspect-ratio:1;border:2px solid var(--line);border-radius:14px;background:var(--panel);padding:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s,border-color .15s,background .15s;-webkit-tap-highlight-color:transparent;touch-action:none}
+.piece:hover{border-color:var(--soft)}
+.piece[aria-pressed=true]{border-color:var(--hi);background:color-mix(in srgb,var(--hi) 12%,var(--panel));transform:scale(1.04);box-shadow:0 4px 12px rgba(255,106,43,.22)}
+.piece svg{width:100%;height:100%;overflow:visible;pointer-events:none}
+.piece svg path{fill:var(--sea);stroke:var(--coast);stroke-width:1.4;stroke-linejoin:round;transition:transform .22s ease}
+.piece.bonus-piece svg path{fill:var(--gold);stroke:#2a1d00}
+.piece .rot-tag{position:absolute;top:4px;right:5px;font:800 12px Figtree,sans-serif;color:var(--soft);line-height:1;opacity:.85}
+.piece .inv-tag{position:absolute;bottom:4px;left:5px;font:800 12px Figtree,sans-serif;color:var(--soft);line-height:1;opacity:.85}
+.piece .done-mark{font:800 12px Figtree,sans-serif;color:var(--good)}
+
+.drag-ghost{position:fixed;z-index:40;pointer-events:none;width:86px;height:86px;transform:translate(-50%,-72%);filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));opacity:.92}
+.drag-ghost svg{width:100%;height:100%;overflow:visible}
+.drag-ghost svg path{fill:var(--hi);stroke:#fff;stroke-width:1.6;stroke-linejoin:round}
+
+.bar{position:sticky;bottom:0;background:var(--bg);z-index:4;display:flex;gap:8px;align-items:center;justify-content:center;padding-block:10px max(12px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;margin-top:6px}
+.btn{border:0;border-radius:12px;padding:11px 16px;font:800 15px Figtree,sans-serif;background:var(--hi);color:#fff;cursor:pointer;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:disabled{background:var(--line);color:var(--soft);cursor:default}
+.btn.alt{background:var(--sea);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:#2a1d00}
+.wa{background:#25d366;color:#08331a}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+
+.toast{position:fixed;left:50%;top:74px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font:800 14px Figtree,sans-serif;z-index:30;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:92vw;text-align:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.interlude{margin-top:10px;text-align:center}
+.interlude .pts{font:800 36px/1 Figtree,sans-serif;letter-spacing:-.02em;margin:6px 0}
+.interlude .pts small{font-size:15px;color:var(--soft);font-weight:600}
+.result{margin-top:10px}
+.result .pts{font:800 42px/1 Figtree,sans-serif;letter-spacing:-.02em}
+.result .pts small{font-size:16px;color:var(--soft);font-weight:600}
+.result .mult{font:800 22px Figtree,sans-serif;color:var(--good)}
+.result .mult.neg{color:var(--bad)}
+.result p{margin:8px 0 0;color:var(--soft);font-weight:600}
+.round-rows{list-style:none;padding:0;margin:12px 0 0;border-top:1px solid var(--line)}
+.round-rows li{display:flex;justify-content:space-between;align-items:center;padding:7px 2px;border-bottom:1px solid var(--line);font:600 14px Figtree,sans-serif}
+.round-rows b{font-weight:800;font-variant-numeric:tabular-nums}
+pre.share{white-space:pre-wrap;background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font:600 15px/1.5 Figtree,sans-serif;margin:12px 0 0}
+
+.sheet{position:fixed;inset:0;background:rgba(6,20,22,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.sheet-in{width:min(520px,100%);max-height:min(88vh,820px);overflow:auto;position:relative;padding:18px 18px 20px}
+.x{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}
+.sheet ul{padding-left:20px;margin:8px 0}.sheet li{margin:6px 0}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.legend span{display:inline-flex;align-items:center;gap:4px;font:600 12px Figtree,sans-serif}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line)}
+footer{color:var(--soft);font:600 12px Figtree,sans-serif;text-align:center;padding:6px 0 18px}
+</style>
+<meta name="theme-color" content="#0e4a52">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Craic the Map">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="/pwa.js" defer></script>
+<script src="/progress.js" defer></script>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>Snap-the-<b>Map</b><small>Fit Irish counties · a <a href="/" style="color:inherit">Craic the Map</a> game</small></h1>
+  <div class="meta"><button class="chip" id="navLeague">🏆 County</button><button class="chip" id="navFamily">👥 Family</button><button class="chip" id="helpBtn">How to play</button></div>
+</header>
+<main id="main"><div class="card" style="text-align:center;padding:30px 16px">Loading the map…</div></main>
+<footer>A new jigsaw every day at midnight · <span id="dayLab"></span></footer>
+</div>
+<div class="sheet" id="sheet" hidden><div class="sheet-in card" role="dialog" aria-modal="true"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
+<script src="/suite.js"></script>
+<script src="/leagues.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ---------- TUNABLE SCORING & HINT RULES ----------
+   Adjust these constants to finesse difficulty, wrong-drop penalties, and hints. */
+const SCORING = {
+  counts: [3, 2, 2, 1, 1],            // 9 counties across levels 1–5 (snappy daily pace)
+  levelMax: [100, 150, 200, 250, 300],// total base = 1,000
+  bonusCount: 3,                      // 3 mirrored & resized counties in the bonus round
+  freeMisses: 1,                      // 1st wrong drop per piece is FREE
+  missPenaltyPct: 0.20,               // penalty per miss AFTER the 1st (20% of piece value)
+  minPiecePct: 0.25,                  // floor so a finished piece keeps >= 25%
+  hint1CostPct: 0.15,                 // Hint 1 (Province + first letter): -15% of piece
+  hint2CostPct: 0.35,                 // Hint 2 (Highlight target area): -35% total for piece
+  snapRadiusPx: 30,                   // drop tolerance for Levels 1–4 (SVG px)
+  bonusBreakEvenKm: 55,               // avg km error for x1.00 multiplier in Bonus
+  bonusZeroKm: 130,                   // avg km error for x0.50 multiplier in Bonus
+  level5FullKm: 15,                   // km for full piece score in Level 5
+  level5ZeroKm: 150                   // km for 0% piece score in Level 5
+};
+
+const LEVEL_META = [
+  { name: "Warm-up",         desc: "Province colours · rotate",       scaffold: "province", rotateCount: 2, flipCount: 0, mode: "snap" },
+  { name: "Turned & Flipped",desc: "No colours · rotate & flip",      scaffold: "mono",     rotateCount: 2, flipCount: 1, mode: "snap" },
+  { name: "Scrambled",       desc: "No colours · tougher shapes",     scaffold: "mono",     rotateCount: 2, flipCount: 2, mode: "snap" },
+  { name: "No Net",          desc: "No inner borders · rotate & flip",scaffold: "outer",    rotateCount: 1, flipCount: 1, mode: "snap" },
+  { name: "Blind Drop",      desc: "No scaffold · place by shape",    scaffold: "ghost",    rotateCount: 1, flipCount: 1, mode: "free" }
+];
+
+const MAP_PACK = {
+  id: "ie",
+  name: "Ireland",
+  url: "/counties.json",
+  label: "county",
+  provVar: {
+    Leinster: "var(--p-leinster)",
+    Munster: "var(--p-munster)",
+    Connacht: "var(--p-connacht)",
+    Ulster: "var(--p-ulster)"
+  },
+  provStroke: {
+    Leinster: "var(--p-leinster-stroke)",
+    Munster: "var(--p-munster-stroke)",
+    Connacht: "var(--p-connacht-stroke)",
+    Ulster: "var(--p-ulster-stroke)"
+  }
+};
+
+const $=id=>document.getElementById(id);
+const GAME_URL=location.origin+"/snap/";
+const KEY="snapthemap.v1";
+const DAY1=new Date(2026,11,20);
+const today=new Date(); today.setHours(0,0,0,0);
+const dayNo=Math.max(1,Math.round((today-DAY1)/864e5)+1);
+const pad=n=>String(n).padStart(2,"0");
+const TODAY=today.getFullYear()+"-"+pad(today.getMonth()+1)+"-"+pad(today.getDate());
+const cName=n=>n==="Londonderry"?"Derry":n;
+const fmt=n=>Math.round(Number(n)||0).toLocaleString("en-IE");
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+$("dayLab").textContent="Day "+dayNo;
+
+/* deterministic RNG */
+function rng(seed){let s=seed>>>0;return()=>{s+=0x6D2B79F5;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r){const out=a.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out}
+
+/* ---------- map geometry ---------- */
+let MAP=null; // { vbW, vbH, counties: Map<name, C>, list: C[], islandPath, kmPerPx }
+let st=null;
+let selected=null;       // currently selected county name
+let hintFlash=null;      // { name, level, ring?: {x,y,r} }
+let drag=null;           // active pointer drag state
+let lastPlaced=null;     // { name, mode, tx, ty, cx, cy, km } for feedback overlay
+
+function ringArea(r){let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++){a+=r[j][0]*r[i][1]-r[i][0]*r[j][1]}return Math.abs(a/2)}
+function polyPath(rings,proj){
+  return rings.map(ring=>{
+    if(!ring.length)return "";
+    return ring.map((pt,i)=>{const [x,y]=proj(pt[0],pt[1]);return (i?"L":"M")+x.toFixed(1)+","+y.toFixed(1)}).join("")+"Z";
+  }).join("");
+}
+function ringCentroid(ring,proj){
+  let sx=0,sy=0;
+  for(let i=0;i<ring.length;i++){const [x,y]=proj(ring[i][0],ring[i][1]);sx+=x;sy+=y}
+  return [sx/ring.length,sy/ring.length];
+}
+function buildMap(geo){
+  const cosLat=Math.cos(53.4*Math.PI/180);
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  const rawBounds=pt=>{const x=pt[0]*cosLat,y=-pt[1];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y};
+  geo.features.forEach(f=>{
+    const polys=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates;
+    polys.forEach(p=>p[0].forEach(rawBounds));
+  });
+  const spanX=maxX-minX,spanY=maxY-minY;
+  const vbW=400,padPx=18;
+  const scale=(vbW-padPx*2)/spanX;
+  const vbH=Math.round(spanY*scale+padPx*2);
+  const proj=(lon,lat)=>[(lon*cosLat-minX)*scale+padPx,(-lat-minY)*scale+padPx];
+  // 1 degree lat ~= 111.19 km
+  const kmPerPx=111.19/scale;
+
+  const list=[],counties=new Map();
+  let islandParts=[];
+  geo.features.forEach(f=>{
+    const n=f.properties.n, p=f.properties.p;
+    const polys=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates;
+    const sorted=polys.slice().sort((a,b)=>ringArea(b[0])-ringArea(a[0]));
+    const mainArea=ringArea(sorted[0][0]);
+    const fullPath=polys.map(poly=>polyPath(poly,proj)).join("");
+    // keep mainland + islands >= 4% of mainland area for crisp tray silhouettes
+    const trayPolys=sorted.filter((poly,i)=>i===0||ringArea(poly[0])>=mainArea*0.04);
+    const trayPath=trayPolys.map(poly=>polyPath(poly,proj)).join("");
+    islandParts.push(fullPath);
+
+    // bbox of tray polys
+    let bx0=Infinity,bx1=-Infinity,by0=Infinity,by1=-Infinity;
+    trayPolys.forEach(poly=>poly[0].forEach(pt=>{
+      const [x,y]=proj(pt[0],pt[1]);
+      if(x<bx0)bx0=x;if(x>bx1)bx1=x;if(y<by0)by0=y;if(y>by1)by1=y;
+    }));
+    const [cx,cy]=ringCentroid(sorted[0][0],proj);
+    const c={
+      n, label:cName(n), p, fullPath, trayPath, cx, cy,
+      bx0, by0, bx1, by1, w:bx1-bx0, h:by1-by0,
+      area:mainArea
+    };
+    list.push(c); counties.set(n,c);
+  });
+  // Shared fixed viewBox size so tray pieces keep TRUE relative scale (no autoscaling)
+  const maxPieceSide=Math.max(...list.map(c=>Math.max(c.w,c.h)))*1.12;
+  return { vbW, vbH, counties, list, islandPath:islandParts.join(""), kmPerPx, maxPieceSide };
+}
+
+/* ---------- daily puzzle generator ---------- */
+function generateDaily(map, d){
+  const r=rng(d*7919+13);
+  const names=shuffle(map.list.map(c=>c.n), r);
+  const levels=[];
+  let idx=0;
+  for(let lv=0;lv<5;lv++){
+    const cnt=SCORING.counts[lv];
+    const items=names.slice(idx, idx+cnt); idx+=cnt;
+    const meta=LEVEL_META[lv];
+    const rots={};
+    if(meta.rotateCount>0){
+      const picked=shuffle(items, rng(d*1009+lv*97)).slice(0, meta.rotateCount);
+      const angles=[180,90,270];
+      picked.forEach((n,i)=>{ rots[n]=angles[Math.floor(r()*angles.length)]; });
+    }
+    const flips={};
+    if(meta.flipCount>0){
+      const fPicked=shuffle(items, rng(d*2027+lv*131)).slice(0, meta.flipCount);
+      fPicked.forEach(n=>{ flips[n]=true; });
+    }
+    levels.push({ items, rots, flips });
+  }
+  // Bonus round: 3 counties, mirrored + rescaled
+  const bonusPool=shuffle(map.list.map(c=>c.n), rng(d*4211+55));
+  const bonusItems=bonusPool.slice(0, SCORING.bonusCount);
+  const bonusScales={};
+  bonusItems.forEach((n,i)=>{ bonusScales[n]= i%2===0 ? 1.32 : 0.68; });
+  return { levels, bonus: { items: bonusItems, scales: bonusScales } };
+}
+
+function freshState(daily){
+  const rots={}, flips={};
+  daily.levels.forEach(lv=>{
+    Object.assign(rots, lv.rots);
+    Object.assign(flips, lv.flips||{});
+  });
+  return {
+    day: dayNo,
+    phase: "play",         // "play" | "levelDone" | "bonusOffer" | "bonus" | "done"
+    level: 0,
+    placed: [],            // names placed in current level
+    rots,                  // remaining rotation angle (deg mod 360) per county
+    flips,                 // true while horizontally mirrored
+    misses: {},            // wrong drops per county (current day)
+    hints: {},             // hint level (0, 1, 2) used per county
+    pieceScores: {},       // earned points per county (levels 1-5)
+    levelScores: [0,0,0,0,0],
+    levelKm: {},           // for level 5 free drops: county -> km
+    bonusPlaced: [],
+    bonusKm: {},
+    bonusMult: null,
+    bonusPlayed: false,
+    seenHelp: !!localStorage.getItem(KEY)
+  };
+}
+function loadState(daily){
+  try{
+    const sp=new URLSearchParams(location.search);
+    const lvParam=sp.get("level");
+    if(sp.get("reset")==="1" || lvParam){
+      localStorage.removeItem(KEY);
+      history.replaceState(null,"",location.pathname);
+    }
+    if(lvParam==="bonus"){
+      const fs=freshState(daily);
+      fs.level=4; fs.phase="bonus"; fs.seenHelp=true;
+      return fs;
+    }
+    const lvNum=parseInt(lvParam,10);
+    if(lvNum>=1 && lvNum<=5){
+      const fs=freshState(daily);
+      fs.level=lvNum-1; fs.phase="play"; fs.seenHelp=true;
+      return fs;
+    }
+    const s=JSON.parse(localStorage.getItem(KEY));
+    if(s && s.day===dayNo && Array.isArray(s.levelScores)) return s;
+  }catch(e){}
+  return freshState(daily);
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+
+let DAILY=null;
+function baseScore(){ return st.levelScores.reduce((a,b)=>a+b,0); }
+function totalScore(){
+  const b=baseScore();
+  return st.bonusPlayed && st.bonusMult!=null ? Math.round(b*st.bonusMult) : b;
+}
+function pieceBaseValue(lv){ return SCORING.levelMax[lv] / SCORING.counts[lv]; }
+function computePiecePoints(lv, name){
+  const val=pieceBaseValue(lv);
+  const m=st.misses[name]||0;
+  const h=st.hints[name]||0;
+  const chargeable=Math.max(0, m - SCORING.freeMisses);
+  const missPen=chargeable * SCORING.missPenaltyPct;
+  const hintPen=h>=2 ? SCORING.hint2CostPct : h===1 ? SCORING.hint1CostPct : 0;
+  const factor=Math.max(SCORING.minPiecePct, 1 - missPen - hintPen);
+  return val * factor;
+}
+function level5Factor(km){
+  if(km<=SCORING.level5FullKm) return 1;
+  if(km>=SCORING.level5ZeroKm) return 0.1;
+  return 1 - 0.9*((km-SCORING.level5FullKm)/(SCORING.level5ZeroKm-SCORING.level5FullKm));
+}
+function bonusMultiplier(avgKm){
+  const { bonusBreakEvenKm: be, bonusZeroKm: zero } = SCORING;
+  if(avgKm<=10) return 1.50;
+  if(avgKm<=be){
+    return +(1.50 - 0.50*((avgKm-10)/(be-10))).toFixed(2);
+  }
+  if(avgKm>=zero) return 0.50;
+  return +(1.00 - 0.50*((avgKm-be)/(zero-be))).toFixed(2);
+}
+
+/* ---------- UI helpers ---------- */
+function toast(msg, ms){
+  document.querySelectorAll(".toast").forEach(t=>t.remove());
+  const t=document.createElement("div");
+  t.className="toast"; t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), ms||1700);
+}
+function pipsHTML(){
+  let h=`<div class="pips" aria-label="Level progress">`;
+  for(let i=0;i<5;i++){
+    const cls = (st.phase==="done"||st.phase==="bonusOffer"||st.phase==="bonus"||i<st.level||(i===st.level&&st.phase==="levelDone")) ? "done"
+              : (i===st.level && st.phase==="play") ? "now" : "";
+    h+=`<i class="${cls}"></i>`;
+  }
+  const bCls = st.bonusPlayed && st.phase==="done" ? "bonus done"
+             : (st.phase==="bonus"||st.phase==="bonusOffer") ? "bonus now" : "bonus";
+  h+=`<i class="${bCls}" title="Bonus round"></i></div>`;
+  return h;
+}
+function hudHTML(){
+  const b=baseScore();
+  const s=st.phase==="done"&&st.bonusPlayed ? totalScore() : b;
+  const max=st.phase==="done"&&st.bonusPlayed ? "1,500" : "1,000";
+  return `<div class="hud">${pipsHTML()}<div class="score-pill">${fmt(s)} <small style="color:var(--soft);font-weight:600">/ ${max}</small></div></div>`;
+}
+
+function getRot(name){ return ((st.rots[name]||0)%360+360)%360; }
+function isFlipped(name){ return !!(st.flips && st.flips[name]); }
+function rotatePiece(name){
+  const cur=getRot(name);
+  st.rots[name]=(cur+90)%360;
+  save();
+  if(st.rots[name]===0 && !isFlipped(name)) toast(`${MAP.counties.get(name).label} is upright!`, 1100);
+  render();
+}
+function flipPiece(name){
+  if(!st.flips) st.flips={};
+  st.flips[name]=!st.flips[name];
+  save();
+  if(!st.flips[name] && getRot(name)===0) toast(`${MAP.counties.get(name).label} is ready!`, 1100);
+  render();
+}
+function hintPiece(name){
+  if(!name) return;
+  const cur=st.hints[name]||0;
+  if(cur>=2){ toast("Both hints already shown for this piece"); return; }
+  const c=MAP.counties.get(name);
+  st.hints[name]=cur+1;
+  save();
+  if(st.hints[name]===1){
+    hintFlash={ name, level: 1 };
+    toast(`Hint 1: ${c.p} · starts with "${c.label[0]}" (−${Math.round(SCORING.hint1CostPct*100)}%)`, 2600);
+  }else{
+    hintFlash={ name, level: 2 };
+    toast(`Hint 2: Target area highlighted (−${Math.round(SCORING.hint2CostPct*100)}% total)`, 2400);
+  }
+  render();
+}
+
+/* ---------- SVG board renderer ---------- */
+function boardSVG(isBonus){
+  const lv=st.level;
+  const meta=isBonus ? { scaffold: "ghost" } : LEVEL_META[lv];
+  const curItems=isBonus ? DAILY.bonus.items : DAILY.levels[lv].items;
+  const placed=isBonus ? st.bonusPlaced : st.placed;
+  const leftSet=new Set(curItems.filter(n=>!placed.includes(n)));
+
+  let body="";
+  if(meta.scaffold==="province" || meta.scaffold==="mono"){
+    // Bold outer coastline silhouette (thick under-stroke shows only along the island edge)
+    body+=`<path class="county-coast" d="${MAP.islandPath}"/>`;
+    // 1) filled context counties first (bolder borders)
+    MAP.list.forEach(c=>{
+      const isLeft=leftSet.has(c.n);
+      const isPlaced=placed.includes(c.n);
+      if(isLeft || isPlaced) return;
+      const fill=meta.scaffold==="province" ? MAP_PACK.provVar[c.p] : "var(--land)";
+      body+=`<path class="county-base" data-county="${esc(c.n)}" d="${c.fullPath}" fill="${fill}"/>`;
+    });
+    // 2) extracted empty target slots on top (clean white fill, neutral border)
+    MAP.list.forEach(c=>{
+      if(!leftSet.has(c.n)) return;
+      body+=`<path class="county-slot" data-county="${esc(c.n)}" d="${c.fullPath}"/>`;
+    });
+  }else if(meta.scaffold==="outer"){
+    // bold outer Ireland silhouette without internal county borders
+    body+=`<path class="county-coast" d="${MAP.islandPath}"/>`;
+    body+=`<path class="county-island" d="${MAP.islandPath}"/>`;
+  }else{
+    // ghost silhouette (Level 5 & Bonus)
+    body+=`<path class="county-ghost" d="${MAP.islandPath}"/>`;
+  }
+
+  // placed pieces for this level
+  placed.forEach(n=>{
+    const c=MAP.counties.get(n);
+    body+=`<path class="county-placed${isBonus?" bonus-hit":""}" d="${c.fullPath}"/>`;
+  });
+
+  // Hint 2 highlight
+  if(hintFlash && hintFlash.level>=2 && leftSet.has(hintFlash.name)){
+    const c=MAP.counties.get(hintFlash.name);
+    if(meta.scaffold==="ghost"){
+      body+=`<circle class="hint-ring" cx="${c.cx.toFixed(1)}" cy="${c.cy.toFixed(1)}" r="36"/>`;
+    }else{
+      body+=`<path class="county-hint" d="${c.fullPath}"/>`;
+    }
+  }
+
+  // Last free-drop distance line
+  if(lastPlaced && (lastPlaced.mode==="free" || lastPlaced.mode==="bonus")){
+    body+=`<line class="dist-line" x1="${lastPlaced.tx.toFixed(1)}" y1="${lastPlaced.ty.toFixed(1)}" x2="${lastPlaced.cx.toFixed(1)}" y2="${lastPlaced.cy.toFixed(1)}"/>`;
+    body+=`<circle cx="${lastPlaced.tx.toFixed(1)}" cy="${lastPlaced.ty.toFixed(1)}" r="4.5" fill="var(--hi)"/>`;
+    body+=`<circle cx="${lastPlaced.cx.toFixed(1)}" cy="${lastPlaced.cy.toFixed(1)}" r="4.5" fill="var(--good)"/>`;
+  }
+
+  return `<svg id="mapSvg" viewBox="0 0 ${MAP.vbW} ${MAP.vbH}" role="img" aria-label="Map of Ireland">${body}</svg>`;
+}
+
+function pieceSVG(c, opts){
+  const rot=opts.rot||0;
+  const mirror=!!opts.mirror;
+  // Shared fixed scale across all counties (no confusing autoscaling on small vs large counties)
+  const side=MAP.maxPieceSide;
+  const vx=c.cx-side/2, vy=c.cy-side/2;
+  const transforms=[];
+  if(mirror) transforms.push(`translate(${(c.cx*2).toFixed(1)},0) scale(-1,1)`);
+  if(rot) transforms.push(`rotate(${rot} ${c.cx.toFixed(1)} ${c.cy.toFixed(1)})`);
+  const tf=transforms.length?` transform="${transforms.join(" ")}"`:"";
+  const style=opts.fill ? ` style="fill:${opts.fill};stroke:${opts.stroke||"var(--coast)"}"` : "";
+  return `<svg viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${side.toFixed(1)} ${side.toFixed(1)}"><path d="${c.trayPath}"${tf}${style}/></svg>`;
+}
+
+function svgPoint(clientX, clientY){
+  const svg=$("mapSvg");
+  if(!svg) return null;
+  const r=svg.getBoundingClientRect();
+  const scale=Math.min(r.width/MAP.vbW, r.height/MAP.vbH);
+  const offX=r.left+(r.width-MAP.vbW*scale)/2;
+  const offY=r.top+(r.height-MAP.vbH*scale)/2;
+  return [(clientX-offX)/scale, (clientY-offY)/scale];
+}
+
+/* ---------- placement logic ---------- */
+function attemptPlace(name, x, y, isBonus){
+  const c=MAP.counties.get(name);
+  if(!c) return;
+  const distPx=Math.hypot(x-c.cx, y-c.cy);
+  const km=Math.round(distPx*MAP.kmPerPx);
+
+  if(isBonus){
+    if(st.bonusPlaced.includes(name)) return;
+    st.bonusPlaced.push(name);
+    st.bonusKm[name]=km;
+    lastPlaced={ name, mode:"bonus", tx:x, ty:y, cx:c.cx, cy:c.cy, km };
+    hintFlash=null;
+    const next=DAILY.bonus.items.find(n=>!st.bonusPlaced.includes(n));
+    selected=next||null;
+    toast(`${c.label}: ${km} km off`, 1700);
+    if(st.bonusPlaced.length>=DAILY.bonus.items.length){
+      const avgKm=Object.values(st.bonusKm).reduce((a,b)=>a+b,0)/DAILY.bonus.items.length;
+      st.bonusMult=bonusMultiplier(avgKm);
+      st.bonusPlayed=true;
+      st.phase="done";
+      save();
+      finishDay();
+    }else{
+      save();
+    }
+    render();
+    return;
+  }
+
+  const lv=st.level;
+  const meta=LEVEL_META[lv];
+  if(st.placed.includes(name)) return;
+
+  if(meta.mode==="free"){
+    // Level 5: free placement, scored by km distance
+    const rot=getRot(name);
+    const fl=isFlipped(name);
+    if(rot!==0 || fl){
+      toast(fl && rot!==0 ? "Tap ↻ Rotate & ↔ Flip first!" : fl ? "Tap ↔ to flip it back first!" : "Tap ↻ to turn it upright before dropping!", 1800);
+      return;
+    }
+    st.placed.push(name);
+    st.levelKm[name]=km;
+    const raw=pieceBaseValue(lv)*level5Factor(km);
+    const h=st.hints[name]||0;
+    const hintPen=h>=2?SCORING.hint2CostPct:h===1?SCORING.hint1CostPct:0;
+    const pts=Math.round(raw*Math.max(SCORING.minPiecePct, 1-hintPen));
+    st.pieceScores[name]=pts;
+    st.levelScores[lv]+=pts;
+    lastPlaced={ name, mode:"free", tx:x, ty:y, cx:c.cx, cy:c.cy, km };
+    hintFlash=null;
+    const next=DAILY.levels[lv].items.find(n=>!st.placed.includes(n));
+    selected=next||null;
+    toast(`${c.label}: ${km} km off (+${pts} pts)`, 1800);
+    checkLevelDone();
+    save(); render();
+    return;
+  }
+
+  // Snap levels (1–4)
+  if(distPx<=SCORING.snapRadiusPx){
+    const rot=getRot(name);
+    const fl=isFlipped(name);
+    if(rot!==0 || fl){
+      toast(fl && rot!==0 ? `Right spot! Rotate ↻ & flip ↔ ${c.label}` : fl ? `Right spot! Tap ↔ to flip ${c.label} back` : `Right spot! Tap ↻ to rotate ${c.label} upright`, 2000);
+      return;
+    }
+    st.placed.push(name);
+    const pts=Math.round(computePiecePoints(lv, name));
+    st.pieceScores[name]=pts;
+    st.levelScores[lv]+=pts;
+    hintFlash=null;
+    lastPlaced={ name, mode:"snap" };
+    const next=DAILY.levels[lv].items.find(n=>!st.placed.includes(n));
+    selected=next||null;
+    toast(`✓ ${c.label}! +${pts}`, 1200);
+    checkLevelDone();
+    save(); render();
+  }else{
+    st.misses[name]=(st.misses[name]||0)+1;
+    const m=st.misses[name];
+    const bw=$("boardWrap");
+    if(bw){ bw.classList.remove("shake"); void bw.offsetWidth; bw.classList.add("shake"); }
+    if(m<=SCORING.freeMisses){
+      toast("Not quite — try again (free 1st miss)", 1600);
+    }else{
+      toast(`Not quite (${Math.round(SCORING.missPenaltyPct*100)}% penalty on this piece)`, 1700);
+    }
+    save();
+  }
+}
+
+function checkLevelDone(){
+  const lv=st.level;
+  if(st.placed.length<DAILY.levels[lv].items.length) return;
+  if(lv<4){
+    st.phase="levelDone";
+  }else{
+    st.phase="bonusOffer";
+  }
+}
+
+function nextLevel(){
+  st.level++;
+  st.placed=[];
+  st.phase="play";
+  lastPlaced=null; hintFlash=null;
+  selected=DAILY.levels[st.level].items[0]||null;
+  save(); render();
+}
+
+function finishDay(){
+  const t=totalScore(), base=baseScore();
+  try{
+    const pb=JSON.parse(localStorage.getItem(KEY+".pb")||"{}");
+    if(!(pb.best>=t)) localStorage.setItem(KEY+".pb", JSON.stringify({ best:t, day:TODAY }));
+  }catch(e){}
+  if(window.Leagues) Leagues.submitScore({ score:t, base }, { promptCounty:true });
+  if(window.Suite) Suite.finish("snap", t);
+}
+function pbDay(){ try{ return JSON.parse(localStorage.getItem(KEY+".pb")||"{}").day; }catch(e){ return null; } }
+
+/* ---------- drag & drop ---------- */
+function startDrag(e, name, isBonus){
+  if(e.button!==undefined && e.button!==0) return;
+  const c=MAP.counties.get(name);
+  const startX=e.clientX, startY=e.clientY;
+  let moved=false, ghost=null;
+
+  const onMove=ev=>{
+    if(!moved && Math.hypot(ev.clientX-startX, ev.clientY-startY)>9){
+      moved=true;
+      selected=name;
+      const svg=$("mapSvg");
+      const r=svg ? svg.getBoundingClientRect() : null;
+      const mapScale=r ? Math.min(r.width/MAP.vbW, r.height/MAP.vbH) : 1;
+      const ghostPx=Math.round(MAP.maxPieceSide*mapScale);
+      const isColourLv=!isBonus && LEVEL_META[st.level].scaffold==="province";
+      ghost=document.createElement("div");
+      ghost.className="drag-ghost";
+      ghost.style.width=ghostPx+"px";
+      ghost.style.height=ghostPx+"px";
+      ghost.innerHTML=pieceSVG(c, {
+        rot: isBonus?0:getRot(name),
+        mirror: isBonus ? true : isFlipped(name),
+        fill: isColourLv ? MAP_PACK.provVar[c.p] : null,
+        stroke: isColourLv ? MAP_PACK.provStroke[c.p] : null
+      });
+      document.body.appendChild(ghost);
+    }
+    if(ghost){
+      ghost.style.left=ev.clientX+"px";
+      ghost.style.top=ev.clientY+"px";
+    }
+  };
+  const onUp=ev=>{
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+    if(ghost) ghost.remove();
+    if(moved){
+      const pt=svgPoint(ev.clientX, ev.clientY-24); // slight upward offset so thumb doesn't hide target
+      if(pt && pt[0]>=0 && pt[0]<=MAP.vbW && pt[1]>=0 && pt[1]<=MAP.vbH){
+        attemptPlace(name, pt[0], pt[1], isBonus);
+      }else{
+        render();
+      }
+    }else{
+      // tap behaviour: select first; if already selected and rotated, rotate 90 deg!
+      if(selected===name && !isBonus && getRot(name)!==0){
+        rotatePiece(name);
+      }else{
+        selected=name;
+        render();
+      }
+    }
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
+}
+
+/* ---------- share & end screen ---------- */
+const OTHERS=[
+  ["/","🗺️ Craic the Map"],
+  ["/meas/","📏 Meas"],
+  ["/focal/","🗣️ Cúpla Focal"],
+  ["/gander/","👀 Have a Gander"],
+  ["/penned/","🐑 Penned In"],
+  ["/ceathrar/","🧩 Ceathrar"]
+].map(([u,t])=>`<a class="chip" href="${u}">${t}</a>`).join("");
+
+function levelEmoji(lv){
+  const pct=st.levelScores[lv]/SCORING.levelMax[lv];
+  return pct>=0.9?"🟩":pct>=0.7?"🟨":pct>=0.45?"🟧":"🟥";
+}
+function shareText(){
+  const tag=window.Leagues?Leagues.shareTag():"";
+  const bar=st.levelScores.map((_,i)=>levelEmoji(i)).join("")+(st.bonusPlayed?" ⭐":"");
+  const sc=fmt(totalScore());
+  const cap=st.bonusPlayed?"1,500":"1,000";
+  return `${bar}\n🏆 ${sc}/${cap}${st.bonusPlayed?` (×${st.bonusMult.toFixed(2)})`:""}${tag?" · "+tag:""}\n${GAME_URL}`;
+}
+function verdict(base){
+  return base>=900?"Master cartographer! Every county home.":base>=750?"Grand job — sharp eye for shape.":base>=550?"Fair play, solid map work.":"Good craic — tomorrow's another shot.";
+}
+
+/* ---------- main render ---------- */
+function render(){
+  const main=$("main");
+  if(!MAP) return;
+
+  if(st.phase==="done"){
+    const base=baseScore(), tot=totalScore();
+    const diff=tot-base;
+    const rows=st.levelScores.map((s,i)=>`<li><span>Level ${i+1} · ${LEVEL_META[i].name} <small style="color:var(--soft)">(${SCORING.counts[i]})</small></span><b>${fmt(s)} / ${SCORING.levelMax[i]}</b></li>`).join("");
+    const bonusRow=st.bonusPlayed
+      ? `<li><span>Bonus · 3 mirrored counties</span><b>×${st.bonusMult.toFixed(2)} (${diff>=0?"+":"−"}${fmt(Math.abs(diff))})</b></li>`
+      : `<li><span>Bonus round</span><b style="color:var(--soft)">Skipped</b></li>`;
+    main.innerHTML=`${hudHTML()}
+    <div class="card result">
+      <h2>${verdict(base)}</h2>
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+        <div class="pts">${fmt(tot)} <small>/ ${st.bonusPlayed?"1,500":"1,000"}</small></div>
+        ${st.bonusPlayed?`<div class="mult${diff<0?" neg":""}">${diff>=0?"+":"−"}${fmt(Math.abs(diff))}</div>`:""}
+      </div>
+      <p>${st.bonusPlayed?`${fmt(base)} before the bonus (×${st.bonusMult.toFixed(2)}).`:"All 5 levels complete."} New jigsaw tomorrow.</p>
+      <ul class="round-rows">${rows}${bonusRow}</ul>
+      <pre class="share">${esc(shareText())}</pre>
+    </div>
+    ${window.Leagues?Leagues.endCardHTML({score:tot,base}):""}
+    <div class="acts"><button class="chip" id="toLeague">🏆 County</button><button class="chip" id="toFamily">👥 Family</button>${window.Suite?Suite.chipHTML():""}${OTHERS}</div>
+    <div class="bar"><a class="btn wa" id="wa" target="_blank" rel="noopener">WhatsApp</a><button class="btn alt" id="copy">Copy</button></div>`;
+    $("wa").href=(isPhone?"whatsapp://send?text=":"https://api.whatsapp.com/send?text=")+encodeURIComponent(shareText());
+    $("copy").onclick=()=>{const c=$("copy");try{navigator.clipboard.writeText(shareText()).then(()=>c.textContent="Copied ✓",()=>c.textContent="Select the text above")}catch(e){c.textContent="Select the text above"}};
+    if(window.Leagues){Leagues.bindEndCard(main);$("toLeague").onclick=()=>Leagues.open("county");$("toFamily").onclick=()=>Leagues.open("family");}
+    return;
+  }
+
+  if(st.phase==="levelDone"){
+    const lv=st.level;
+    const sc=st.levelScores[lv], max=SCORING.levelMax[lv];
+    const next=LEVEL_META[lv+1];
+    main.innerHTML=`${hudHTML()}
+    <div class="board-wrap">${boardSVG(false)}</div>
+    <div class="card interlude">
+      <h2>Level ${lv+1} complete!</h2>
+      <div class="pts">${fmt(sc)} <small>/ ${max}</small></div>
+      <p style="color:var(--soft);margin:0 0 14px">Next up: <b>Level ${lv+2} · ${next.name}</b> — ${next.desc}</p>
+      <button class="btn" id="nextLvBtn">Start Level ${lv+2} →</button>
+    </div>`;
+    $("nextLvBtn").onclick=nextLevel;
+    return;
+  }
+
+  if(st.phase==="bonusOffer"){
+    const base=baseScore();
+    main.innerHTML=`${hudHTML()}
+    <div class="board-wrap">${boardSVG(false)}</div>
+    <div class="card interlude">
+      <h2>Bonus Round · Jeopardy!</h2>
+      <div class="pts">${fmt(base)} <small>pts locked in</small></div>
+      <p style="color:var(--soft);margin:0 0 14px">Three counties, <b>mirrored &amp; resized</b>, with no border scaffold. Get close to multiply up to <b>×1.50</b> — or miss wide and drop to <b>×0.50</b>.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button class="btn gold" id="playBonus">Play Bonus (3 pieces)</button>
+        <button class="btn ghost" id="skipBonus">Skip &amp; keep ${fmt(base)}</button>
+      </div>
+    </div>`;
+    $("playBonus").onclick=()=>{
+      st.phase="bonus";
+      st.bonusPlaced=[];
+      lastPlaced=null; hintFlash=null;
+      selected=DAILY.bonus.items[0];
+      save(); render();
+    };
+    $("skipBonus").onclick=()=>{
+      st.bonusPlayed=false;
+      st.phase="done";
+      save(); finishDay(); render();
+    };
+    return;
+  }
+
+  const isBonus=st.phase==="bonus";
+  const lv=st.level;
+  const meta=isBonus ? { name:"Bonus Jeopardy", desc:"3 mirrored & resized counties" } : LEVEL_META[lv];
+  const items=isBonus ? DAILY.bonus.items : DAILY.levels[lv].items;
+  const placed=isBonus ? st.bonusPlaced : st.placed;
+  const left=items.filter(n=>!placed.includes(n));
+  if(!selected || !left.includes(selected)) selected=left[0]||null;
+
+  const selRot=selected&&!isBonus ? getRot(selected) : 0;
+  const selFlip=selected&&!isBonus ? isFlipped(selected) : false;
+  const selHint=selected ? (st.hints[selected]||0) : 0;
+  const selClue=selected && selHint>=1
+    ? `${MAP.counties.get(selected).p} · starts with "${MAP.counties.get(selected).label[0]}"`
+    : "";
+
+  const showRotBtn=!isBonus && meta.rotateCount>0;
+  const showFlipBtn=!isBonus && meta.flipCount>0;
+  const isColourLv=!isBonus && meta.scaffold==="province";
+
+  main.innerHTML=`${hudHTML()}
+  <div class="lvl-bar">
+    <b>${isBonus?"⭐ Bonus Round":`Level ${lv+1} · ${meta.name}`}</b>
+    <span>${placed.length}/${items.length} placed · ${meta.desc}</span>
+  </div>
+  <div class="board-wrap${selected?" cursor-place":""}" id="boardWrap">
+    ${boardSVG(isBonus)}
+    <div class="board-badge">
+      ${selClue?`<span class="pill hint">💡 ${esc(selClue)}</span>`:`<span></span>`}
+      ${isBonus?`<span class="pill bonus">↔ Mirrored &amp; resized</span>`:""}
+    </div>
+  </div>
+  <div class="tray-head">
+    <span>${selected?(isBonus?"Tap map or drag piece to place":"Tap map or drag piece onto Ireland"):"All placed!"}</span>
+    <span>${left.length} left</span>
+  </div>
+  <div class="tray" id="tray">
+    ${left.map(n=>{
+      const c=MAP.counties.get(n);
+      const rot=isBonus?0:getRot(n);
+      const fl=isBonus?true:isFlipped(n);
+      const sc=isBonus?DAILY.bonus.scales[n]:null;
+      const fill=isColourLv ? MAP_PACK.provVar[c.p] : null;
+      const stroke=isColourLv ? MAP_PACK.provStroke[c.p] : null;
+      // Show ↻ / ↔ hints on ALL tiles on levels that use them so we don't give away which need fixing
+      return `<button class="piece${isBonus?" bonus-piece":""}" type="button" data-n="${esc(n)}" aria-pressed="${selected===n}" aria-label="Mystery county piece">
+        ${pieceSVG(c, { rot, mirror:fl, fill, stroke })}
+        ${showRotBtn?`<span class="rot-tag">↻</span>`:""}
+        ${isBonus?`<span class="inv-tag">${sc>1?"▲":"▼"}</span>`:showFlipBtn?`<span class="inv-tag">↔</span>`:""}
+      </button>`;
+    }).join("")}
+  </div>
+  <div class="bar">
+    ${showRotBtn?`<button class="btn ghost" id="rotBtn" ${!selected?"disabled":""}>↻ Rotate</button>`:""}
+    ${showFlipBtn?`<button class="btn ghost" id="flipBtn" ${!selected?"disabled":""}>↔ Flip</button>`:""}
+    <button class="btn alt" id="hintBtn" ${!selected||selHint>=2||isBonus?"disabled":""}>${selHint===0?`💡 Hint 1 (−${Math.round(SCORING.hint1CostPct*100)}%)`:selHint===1?`💡 Hint 2 (−${Math.round(SCORING.hint2CostPct*100)}%)`:"Hints used"}</button>
+  </div>`;
+
+  // Wire tray pieces (tap + drag)
+  $("tray").querySelectorAll(".piece").forEach(btn=>{
+    btn.addEventListener("pointerdown", e=>startDrag(e, btn.dataset.n, isBonus));
+  });
+
+  // Wire map tap-to-place
+  $("mapSvg").addEventListener("click", e=>{
+    if(!selected) return;
+    const pt=svgPoint(e.clientX, e.clientY);
+    if(pt) attemptPlace(selected, pt[0], pt[1], isBonus);
+  });
+
+  // Wire buttons
+  const rb=$("rotBtn");
+  if(rb) rb.onclick=()=>{ if(selected) rotatePiece(selected); };
+  const fb=$("flipBtn");
+  if(fb) fb.onclick=()=>{ if(selected) flipPiece(selected); };
+  const hb=$("hintBtn");
+  if(hb) hb.onclick=()=>{ if(selected) hintPiece(selected); };
+}
+
+/* ---------- help sheet ---------- */
+function help(){
+  openSheet(`<h2>How to play Snap-the-Map</h2>
+  <p>Put <b>Irish counties</b> back where they belong across five trickier levels, plus an optional <b>3-piece Bonus round</b>.</p>
+  <ul>
+    <li><b>Drag</b> a piece onto the map — or <b>tap a piece</b> in the tray, then <b>tap the map</b>.</li>
+    <li>From Level 3 on, some pieces start <b>rotated</b>. Tap the piece again or press <b>↻ Rotate</b> until it's upright before snapping it in.</li>
+    <li>Your <b>first wrong drop</b> on any piece is free. Later misses take a small deduction.</li>
+    <li>Stuck? Use <b>Hint 1</b> (province + first letter) or <b>Hint 2</b> (target area).</li>
+  </ul>
+  <div class="legend">
+    <span><i style="background:var(--p-leinster)"></i>Leinster</span>
+    <span><i style="background:var(--p-munster)"></i>Munster</span>
+    <span><i style="background:var(--p-connacht)"></i>Connacht</span>
+    <span><i style="background:var(--p-ulster)"></i>Ulster</span>
+  </div>
+  <p style="font-size:14px;color:var(--soft)">Levels: <b>3</b> (colours) · <b>2</b> (rotate &amp; flip) · <b>2</b> (scrambled) · <b>1</b> (no inner borders) · <b>1</b> (blind drop) = <b>1,000 pts</b>.<br>Bonus: <b>3 mirrored &amp; resized</b> counties — <b>×0.50 to ×1.50</b> jeopardy multiplier (max <b>1,500</b>).</p>
+  <p><button class="btn" id="go">Let's go</button></p>`);
+  $("go").onclick=closeSheet;
+}
+function openSheet(h){ $("sheetBody").innerHTML=h; $("sheet").hidden=false; }
+function closeSheet(){ $("sheet").hidden=true; if(!st.seenHelp){ st.seenHelp=true; save(); } }
+$("sheetX").onclick=closeSheet;
+$("sheet").onclick=e=>{ if(e.target.id==="sheet") closeSheet(); };
+$("helpBtn").onclick=help;
+$("navLeague").onclick=()=>window.Leagues&&Leagues.open("county");
+$("navFamily").onclick=()=>window.Leagues&&Leagues.open("family");
+
+/* ---------- boot ---------- */
+fetch(MAP_PACK.url).then(r=>r.json()).then(geo=>{
+  MAP=buildMap(geo);
+  DAILY=generateDaily(MAP, dayNo);
+  st=loadState(DAILY);
+  if(st.phase==="play"){
+    const left=DAILY.levels[st.level].items.filter(n=>!st.placed.includes(n));
+    selected=left[0]||null;
+  }else if(st.phase==="bonus"){
+    const left=DAILY.bonus.items.filter(n=>!st.bonusPlaced.includes(n));
+    selected=left[0]||null;
+  }
+  if(st.phase==="done" && window.Suite) Suite.mark("snap", totalScore());
+  render();
+  if(!st.seenHelp) help();
+  if(window.Leagues){
+    Leagues.init({
+      game:"snap",
+      getTodayScore:()=>st.phase==="done"?{score:totalScore(),base:baseScore()}:null,
+      getPersonalBest:()=>pbDay()===TODAY,
+      onUpdate:()=>{ if(st.phase==="done") render(); },
+      onPlayToday:()=>{}
+    });
+  }
+}).catch(()=>{
+  $("main").innerHTML=`<div class="card"><h2>Couldn't load the map</h2><p>Check your connection and refresh the page.</p></div>`;
+});
+})();
+</script>
+</body>
+</html>

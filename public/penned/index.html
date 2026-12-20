@@ -200,7 +200,7 @@ function pbDay(){try{return JSON.parse(localStorage.getItem(KEY+".pb")||"{}").da
 function finishDay(){st.done=true;save();const t=total();try{const pb=JSON.parse(localStorage.getItem(KEY+".pb")||"{}");if(!(pb.best>=t))localStorage.setItem(KEY+".pb",JSON.stringify({best:t,day:TODAY}))}catch(e){}
   if(window.Leagues)Leagues.submitScore({score:t},{promptCounty:true});if(window.Suite)Suite.finish("penned",t);end()}
 function shareText(){const tag=window.Leagues?Leagues.shareTag():"";return `${st.res.map(emo).join("")}\n🏆 ${total().toLocaleString("en-IE")}/${MAX.toLocaleString("en-IE")}${tag?" · "+tag:""}\n${GAME_URL}`}
-const OTHERS=[["/","🗺️ Craic the Map"],["/ceathrar/","🧩 Ceathrar"],["/focal/","🗣️ Cúpla Focal"],["/meas/","📏 Meas"],["/gander/","👀 Have a Gander"],["/spot/","⚽ Spot the Ball"]].map(([u,t])=>`<a class="chip" href="${u}">${t}</a>`).join("");
+const OTHERS=[["/","🗺️ Craic the Map"],["/ceathrar/","🧩 Ceathrar"],["/snap/","🗾 Snap-the-Map"],["/focal/","🗣️ Cúpla Focal"],["/meas/","📏 Meas"],["/gander/","👀 Have a Gander"]].map(([u,t])=>`<a class="chip" href="${u}">${t}</a>`).join("");
 const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 function end(){pips();
   $("main").innerHTML=`<div class="card result"><h2>All penned in for the day</h2><div class="pts">${total()} <small>/ ${MAX}</small></div>

@@ -10,8 +10,8 @@ const MIN_PLAYERS = parseInt(process.env.MIN_PLAYERS || "1", 10);
 const MIN_ACCOLADE_PLAYERS = 3; // minimum real players in a county for "Best in County"
 const PUB = path.join(__dirname, "..", "public");
 const COUNTIES = ["Carlow","Dublin","Kildare","Kilkenny","Laois","Longford","Louth","Meath","Offaly","Westmeath","Wexford","Wicklow","Clare","Cork","Kerry","Limerick","Tipperary","Waterford","Galway","Leitrim","Mayo","Roscommon","Sligo","Antrim","Armagh","Cavan","Donegal","Down","Fermanagh","Londonderry","Monaghan","Tyrone"];
-const GAMES = ["craic", "meas", "focal", "gander", "spot", "penned", "ceathrar"];
-const GAME_MAX = { craic: 1500, meas: 1300, focal: 1000, gander: 1000, spot: 1000, penned: 1000, ceathrar: 1000 };
+const GAMES = ["craic", "meas", "focal", "gander", "spot", "penned", "ceathrar", "snap"];
+const GAME_MAX = { craic: 1500, meas: 1300, focal: 1000, gander: 1000, spot: 1000, penned: 1000, ceathrar: 1000, snap: 1500 };
 const cName = c => c === "Londonderry" ? "Derry" : c;
 
 // Database is optional: without DATABASE_URL the league lives in memory and resets on restart.
@@ -896,6 +896,7 @@ function serveStatic(req, res) {
   if (p === "/penned") { res.writeHead(301, { Location: "/penned/" }); return res.end(); }
   if (p === "/progress") { res.writeHead(301, { Location: "/progress/" }); return res.end(); }
   if (p === "/ceathrar") { res.writeHead(301, { Location: "/ceathrar/" }); return res.end(); }
+  if (p === "/snap") { res.writeHead(301, { Location: "/snap/" }); return res.end(); }
   if (p.endsWith("/")) p += "index.html";
   const f = path.normalize(path.join(PUB, p));
   if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }

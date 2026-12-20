@@ -79,6 +79,7 @@ a{color:inherit}
 .county-placed.bonus-hit{fill:var(--gold);stroke:#2a1d00}
 .county-ghost{fill:none;stroke:var(--coast);stroke-width:1.6;stroke-dasharray:5 4;stroke-linejoin:round;opacity:.7}
 .county-island{fill:var(--land);stroke:var(--coast);stroke-width:2.2;stroke-linejoin:round}
+.county-excl{fill:light-dark(rgba(16,35,31,.24),rgba(0,0,0,.52));stroke:none;pointer-events:none}
 .county-hint{fill:color-mix(in srgb,var(--hi) 38%,transparent);stroke:var(--hi);stroke-width:2.2;stroke-dasharray:4 2;animation:hintPulse 1.1s ease-in-out infinite}
 .hint-ring{fill:color-mix(in srgb,var(--hi) 18%,transparent);stroke:var(--hi);stroke-width:2;stroke-dasharray:5 4;animation:hintPulse 1.1s ease-in-out infinite}
 .dist-line{stroke:var(--hi);stroke-width:2;stroke-dasharray:4 3}
@@ -177,8 +178,10 @@ const SCORING = {
   freeMisses: 1,                      // 1st wrong drop per piece is FREE
   missPenaltyPct: 0.20,               // penalty per miss AFTER the 1st (20% of piece value)
   minPiecePct: 0.25,                  // floor so a finished piece keeps >= 25%
-  hint1CostPct: 0.15,                 // Hint 1 (Province + first letter): -15% of piece
-  hint2CostPct: 0.35,                 // Hint 2 (Highlight target area): -35% total for piece
+  hint1CostPct: 0.15,                 // Levels 1–2 Hint 1 (Province + first letter): -15%
+  hint2CostPct: 0.35,                 // Levels 1–2 Hint 2 (Highlight target area): -35% total
+  hint1CostPctLv3: 0.20,              // Levels 3–5 Hint 1 (Rule out 2 provinces): -20%
+  hint2CostPctLv3: 0.45,              // Levels 3–5 Hint 2 (Rule out 3rd province): -45% total
   snapRadiusPx: 30,                   // drop tolerance for Levels 1–4 (SVG px)
   bonusBreakEvenKm: 55,               // avg km error for x1.00 multiplier in Bonus
   bonusZeroKm: 130,                   // avg km error for x0.50 multiplier in Bonus
@@ -189,9 +192,9 @@ const SCORING = {
 const LEVEL_META = [
   { name: "Warm-up",         desc: "Province colours · rotate",       scaffold: "province", rotateCount: 2, flipCount: 0, mode: "snap" },
   { name: "Turned & Flipped",desc: "No colours · rotate & flip",      scaffold: "mono",     rotateCount: 2, flipCount: 1, mode: "snap" },
-  { name: "Scrambled",       desc: "No colours · tougher shapes",     scaffold: "mono",     rotateCount: 2, flipCount: 2, mode: "snap" },
-  { name: "No Net",          desc: "No inner borders · rotate & flip",scaffold: "outer",    rotateCount: 1, flipCount: 1, mode: "snap" },
-  { name: "Blind Drop",      desc: "No scaffold · place by shape",    scaffold: "ghost",    rotateCount: 1, flipCount: 1, mode: "free" }
+  { name: "No Net",          desc: "No inner borders · exclusion hints", scaffold: "outer", rotateCount: 2, flipCount: 2, mode: "snap" },
+  { name: "Open Island",     desc: "No inner borders · rotate & flip",scaffold: "outer",    rotateCount: 1, flipCount: 1, mode: "snap" },
+  { name: "Blind Drop",      desc: "Ghost outline · place by shape",  scaffold: "ghost",    rotateCount: 1, flipCount: 1, mode: "free" }
 ];
 
 const MAP_PACK = {
@@ -388,13 +391,18 @@ function totalScore(){
   return st.bonusPlayed && st.bonusMult!=null ? Math.round(b*st.bonusMult) : b;
 }
 function pieceBaseValue(lv){ return SCORING.levelMax[lv] / SCORING.counts[lv]; }
+function hintCost(lv, h){
+  if(h<=0) return 0;
+  if(lv>=2) return h>=2 ? SCORING.hint2CostPctLv3 : SCORING.hint1CostPctLv3;
+  return h>=2 ? SCORING.hint2CostPct : SCORING.hint1CostPct;
+}
 function computePiecePoints(lv, name){
   const val=pieceBaseValue(lv);
   const m=st.misses[name]||0;
   const h=st.hints[name]||0;
   const chargeable=Math.max(0, m - SCORING.freeMisses);
   const missPen=chargeable * SCORING.missPenaltyPct;
-  const hintPen=h>=2 ? SCORING.hint2CostPct : h===1 ? SCORING.hint1CostPct : 0;
+  const hintPen=hintCost(lv, h);
   const factor=Math.max(SCORING.minPiecePct, 1 - missPen - hintPen);
   return val * factor;
 }
@@ -456,14 +464,31 @@ function flipPiece(name){
   if(!st.flips[name] && getRot(name)===0) toast(`${MAP.counties.get(name).label} is ready!`, 1100);
   render();
 }
+function excludedProvinces(name, hintLv){
+  if(!hintLv || hintLv<=0) return [];
+  const c=MAP.counties.get(name);
+  if(!c) return [];
+  const others=["Leinster","Munster","Connacht","Ulster"].filter(p=>p!==c.p);
+  const seed=dayNo*3001 + name.length*17 + name.charCodeAt(0);
+  const shuffled=shuffle(others, rng(seed));
+  return hintLv>=2 ? shuffled : shuffled.slice(0,2);
+}
 function hintPiece(name){
   if(!name) return;
+  const lv=st.level;
   const cur=st.hints[name]||0;
-  if(cur>=2){ toast("Both hints already shown for this piece"); return; }
+  if(cur>=2){ toast("Both hints already used for this piece"); return; }
   const c=MAP.counties.get(name);
   st.hints[name]=cur+1;
   save();
-  if(st.hints[name]===1){
+  if(lv>=2){
+    hintFlash={ name, level: st.hints[name] };
+    if(st.hints[name]===1){
+      toast(`Hint 1: 2 provinces ruled out (−${Math.round(SCORING.hint1CostPctLv3*100)}%)`, 2300);
+    }else{
+      toast(`Hint 2: Only 1 province left (−${Math.round(SCORING.hint2CostPctLv3*100)}% total)`, 2300);
+    }
+  }else if(st.hints[name]===1){
     hintFlash={ name, level: 1 };
     toast(`Hint 1: ${c.p} · starts with "${c.label[0]}" (−${Math.round(SCORING.hint1CostPct*100)}%)`, 2600);
   }else{
@@ -507,20 +532,28 @@ function boardSVG(isBonus){
     body+=`<path class="county-ghost" d="${MAP.islandPath}"/>`;
   }
 
+  // Exclusion hint overlay on Level 3+ (shade out wrong provinces without naming counties)
+  if(!isBonus && lv>=2 && selected && leftSet.has(selected)){
+    const hLv=st.hints[selected]||0;
+    const excl=excludedProvinces(selected, hLv);
+    if(excl.length){
+      const exclSet=new Set(excl);
+      MAP.list.forEach(c=>{
+        if(exclSet.has(c.p)) body+=`<path class="county-excl" d="${c.fullPath}"/>`;
+      });
+    }
+  }
+
   // placed pieces for this level
   placed.forEach(n=>{
     const c=MAP.counties.get(n);
     body+=`<path class="county-placed${isBonus?" bonus-hit":""}" d="${c.fullPath}"/>`;
   });
 
-  // Hint 2 highlight
-  if(hintFlash && hintFlash.level>=2 && leftSet.has(hintFlash.name)){
+  // Hint 2 highlight (Levels 1–2 only; Levels 3–5 use exclusion shading above)
+  if(lv<2 && hintFlash && hintFlash.level>=2 && leftSet.has(hintFlash.name)){
     const c=MAP.counties.get(hintFlash.name);
-    if(meta.scaffold==="ghost"){
-      body+=`<circle class="hint-ring" cx="${c.cx.toFixed(1)}" cy="${c.cy.toFixed(1)}" r="36"/>`;
-    }else{
-      body+=`<path class="county-hint" d="${c.fullPath}"/>`;
-    }
+    body+=`<path class="county-hint" d="${c.fullPath}"/>`;
   }
 
   // Last free-drop distance line
@@ -603,7 +636,7 @@ function attemptPlace(name, x, y, isBonus){
     st.levelKm[name]=km;
     const raw=pieceBaseValue(lv)*level5Factor(km);
     const h=st.hints[name]||0;
-    const hintPen=h>=2?SCORING.hint2CostPct:h===1?SCORING.hint1CostPct:0;
+    const hintPen=hintCost(lv, h);
     const pts=Math.round(raw*Math.max(SCORING.minPiecePct, 1-hintPen));
     st.pieceScores[name]=pts;
     st.levelScores[lv]+=pts;
@@ -853,8 +886,13 @@ function render(){
   const selFlip=selected&&!isBonus ? isFlipped(selected) : false;
   const selHint=selected ? (st.hints[selected]||0) : 0;
   const selClue=selected && selHint>=1
-    ? `${MAP.counties.get(selected).p} · starts with "${MAP.counties.get(selected).label[0]}"`
+    ? (lv>=2
+        ? (selHint>=2 ? "3 provinces ruled out" : "2 provinces ruled out")
+        : `${MAP.counties.get(selected).p} · starts with "${MAP.counties.get(selected).label[0]}"`)
     : "";
+  const hintBtnLabel=lv>=2
+    ? (selHint===0?`💡 Rule out 2 (−${Math.round(SCORING.hint1CostPctLv3*100)}%)`:selHint===1?`💡 Rule out 1 more (−${Math.round(SCORING.hint2CostPctLv3*100)}%)`:"Hints used")
+    : (selHint===0?`💡 Hint 1 (−${Math.round(SCORING.hint1CostPct*100)}%)`:selHint===1?`💡 Hint 2 (−${Math.round(SCORING.hint2CostPct*100)}%)`:"Hints used");
 
   const showRotBtn=!isBonus && meta.rotateCount>0;
   const showFlipBtn=!isBonus && meta.flipCount>0;
@@ -895,7 +933,7 @@ function render(){
   <div class="bar">
     ${showRotBtn?`<button class="btn ghost" id="rotBtn" ${!selected?"disabled":""}>↻ Rotate</button>`:""}
     ${showFlipBtn?`<button class="btn ghost" id="flipBtn" ${!selected?"disabled":""}>↔ Flip</button>`:""}
-    <button class="btn alt" id="hintBtn" ${!selected||selHint>=2||isBonus?"disabled":""}>${selHint===0?`💡 Hint 1 (−${Math.round(SCORING.hint1CostPct*100)}%)`:selHint===1?`💡 Hint 2 (−${Math.round(SCORING.hint2CostPct*100)}%)`:"Hints used"}</button>
+    <button class="btn alt" id="hintBtn" ${!selected||selHint>=2||isBonus?"disabled":""}>${hintBtnLabel}</button>
   </div>`;
 
   // Wire tray pieces (tap + drag)

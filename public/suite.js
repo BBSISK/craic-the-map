@@ -116,9 +116,18 @@
     if (typeof score === "number" && isFinite(score)) s.scores[id] = Math.round(score);
     save(s); return s;
   }
-  // The next unplayed game, or null when the full set is done.
+  // Launch spotlight: for 7 days (20–26 Dec 2026, game #20–#26), Snap-the-Map is always
+  // the first suggestion after every game, and the second rotates through the other games.
+  // From game #27 (27 Dec 2026) it automatically reverts to normal rotation.
+  const SPOTLIGHT_START = 20, SPOTLIGHT_END = 26;
   function nextGame(s) {
     s = s || load();
+    const inSpotlight = dayNo >= SPOTLIGHT_START && dayNo <= SPOTLIGHT_END;
+    if (inSpotlight) {
+      const rot = sideOrder().filter(g => g !== "snap");
+      const left = ["snap"].concat(rot, ["craic"]).filter(g => !s.order.includes(g));
+      return left.length ? left[0] : null;
+    }
     const left = ["craic"].concat(sideOrder()).filter(g => !s.order.includes(g));
     if (!left.length) return null;
     if (left.includes("craic")) return "craic"; // Craic the Map is always the first suggestion

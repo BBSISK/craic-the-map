@@ -194,11 +194,11 @@ const SCORING = {
 };
 
 const LEVEL_META = [
-  { name: "Warm-up",         desc: "Province colours · rotate",       scaffold: "province", rotateCount: 2, flipCount: 0, mode: "snap" },
-  { name: "Turned & Flipped",desc: "No colours · rotate & flip",      scaffold: "mono",     rotateCount: 2, flipCount: 1, mode: "snap" },
-  { name: "No Net",          desc: "No inner borders · exclusion hints", scaffold: "outer", rotateCount: 2, flipCount: 2, mode: "snap" },
-  { name: "Open Island",     desc: "No inner borders · rotate & flip",scaffold: "outer",    rotateCount: 1, flipCount: 1, mode: "snap" },
-  { name: "Blind Drop",      desc: "Ghost outline · place by shape",  scaffold: "ghost",    rotateCount: 1, flipCount: 1, mode: "free" }
+  { name: "Warm-up",         desc: "Colours · true scale · rotate",   scaffold: "province", rotateCount: 2, flipCount: 0, equalSize: false, mode: "snap" },
+  { name: "Turned & Flipped",desc: "No colours · true scale",         scaffold: "mono",     rotateCount: 2, flipCount: 1, equalSize: false, mode: "snap" },
+  { name: "Levelled",        desc: "Full borders · same-size pieces", scaffold: "mono",     rotateCount: 2, flipCount: 2, equalSize: true,  mode: "snap" },
+  { name: "No Net",          desc: "No inner borders · same size",    scaffold: "outer",    rotateCount: 1, flipCount: 1, equalSize: true,  mode: "snap" },
+  { name: "Blind Drop",      desc: "Ghost outline · same size",       scaffold: "ghost",    rotateCount: 1, flipCount: 1, equalSize: true,  mode: "free" }
 ];
 
 const PACKS = {
@@ -618,8 +618,10 @@ function boardSVG(isBonus){
 function pieceSVG(c, opts){
   const rot=opts.rot||0;
   const mirror=!!opts.mirror;
-  // Shared fixed scale across all counties (no confusing autoscaling on small vs large counties)
-  const side=MAP.maxPieceSide;
+  // Levels 1-2: true relative scale (maxPieceSide).
+  // Levels 3-5 & Bonus: equalised/levelled size so every shape fills the tile equally.
+  const equal=!!opts.equalSize;
+  const side=equal ? Math.max(c.w,c.h)*1.24 : MAP.maxPieceSide;
   const vx=c.cx-side/2, vy=c.cy-side/2;
   const transforms=[];
   if(mirror) transforms.push(`translate(${(c.cx*2).toFixed(1)},0) scale(-1,1)`);
@@ -793,7 +795,9 @@ function startDrag(e, name, isBonus){
       const svg=$("mapSvg");
       const r=svg ? svg.getBoundingClientRect() : null;
       const mapScale=r ? Math.min(r.width/MAP.vbW, r.height/MAP.vbH) : 1;
-      const ghostPx=Math.round(MAP.maxPieceSide*mapScale);
+      const equal=isBonus || LEVEL_META[st.level].equalSize;
+      // On levelled rounds keep a fixed drag ghost size so dragging doesn't spoil true scale
+      const ghostPx=equal ? 88 : Math.round(MAP.maxPieceSide*mapScale);
       const isColourLv=!isBonus && LEVEL_META[st.level].scaffold==="province";
       ghost=document.createElement("div");
       ghost.className="drag-ghost";
@@ -802,6 +806,7 @@ function startDrag(e, name, isBonus){
       ghost.innerHTML=pieceSVG(c, {
         rot: isBonus?0:getRot(name),
         mirror: isBonus ? true : isFlipped(name),
+        equalSize: equal,
         fill: isColourLv ? MAP_PACK.provVar[c.p] : null,
         stroke: isColourLv ? MAP_PACK.provStroke[c.p] : null
       });
@@ -973,6 +978,7 @@ function render(){
   const showRotBtn=!isBonus && meta.rotateCount>0;
   const showFlipBtn=!isBonus && meta.flipCount>0;
   const isColourLv=!isBonus && meta.scaffold==="province";
+  const equalLv=isBonus || !!meta.equalSize;
 
   main.innerHTML=`${hudHTML()}
   <div class="lvl-bar">
@@ -1000,9 +1006,9 @@ function render(){
       const stroke=isColourLv ? MAP_PACK.provStroke[c.p] : null;
       // Show ↻ / ↔ hints on ALL tiles on levels that use them so we don't give away which need fixing
       return `<button class="piece${isBonus?" bonus-piece":""}" type="button" data-n="${esc(n)}" aria-pressed="${selected===n}" aria-label="Mystery county piece">
-        ${pieceSVG(c, { rot, mirror:fl, fill, stroke })}
+        ${pieceSVG(c, { rot, mirror:fl, equalSize:equalLv, fill, stroke })}
         ${showRotBtn?`<span class="rot-tag">↻</span>`:""}
-        ${isBonus?`<span class="inv-tag">${sc>1?"▲":"▼"}</span>`:showFlipBtn?`<span class="inv-tag">↔</span>`:""}
+        ${isBonus?`<span class="inv-tag">↔</span>`:showFlipBtn?`<span class="inv-tag">↔</span>`:""}
       </button>`;
     }).join("")}
   </div>
@@ -1059,7 +1065,7 @@ function help(){
     <li>From <b>Level 3+</b>, hints rule out wrong ${MAP_PACK.groupWords} instead of naming the ${MAP_PACK.label}.</li>
   </ul>
   <div class="legend">${legendHTML}</div>
-  <p style="font-size:14px;color:var(--soft)">Levels: <b>3</b> (colours) · <b>2</b> (rotate &amp; flip) · <b>2</b> (no inner borders) · <b>1</b> (open map) · <b>1</b> (blind drop) = <b>1,000 pts</b>.<br>Bonus: <b>3 mirrored &amp; resized</b> ${MAP_PACK.labels} — <b>×0.50 to ×1.50</b> jeopardy multiplier (max <b>1,500</b>).</p>
+  <p style="font-size:14px;color:var(--soft)">Levels: <b>3</b> (colours, true scale) · <b>2</b> (rotate &amp; flip) · <b>2</b> (full borders, <b>same size</b>) · <b>1</b> (no inner borders, same size) · <b>1</b> (blind drop, same size) = <b>1,000 pts</b>.<br>Bonus: <b>3 mirrored, same-size</b> ${MAP_PACK.labels} — <b>×0.50 to ×1.50</b> jeopardy multiplier (max <b>1,500</b>).</p>
   <p><button class="btn" id="go">Let's go</button></p>`);
   $("go").onclick=closeSheet;
 }

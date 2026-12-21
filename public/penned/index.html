@@ -37,7 +37,7 @@ a{color:inherit}.chip{text-decoration:none;border:1px solid var(--line);backgrou
 .count b{color:var(--ink)}
 /* the fields */
 .farm{margin:12px auto 0;width:min(100%,480px);aspect-ratio:1;display:grid;border:4px solid var(--wall);border-radius:10px;overflow:hidden;background:var(--wall);touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.c{position:relative;border:0;padding:0;margin:0;cursor:pointer;display:grid;place-items:center;font-size:clamp(20px,7vw,34px);line-height:1;border-color:var(--wall);border-style:solid;border-width:0;-webkit-tap-highlight-color:transparent}
+.c{position:relative;border:0;padding:0;margin:0;cursor:pointer;display:grid;place-items:center;font-size:clamp(16px,6vw,30px);line-height:1;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;border-color:var(--wall);border-style:solid;border-width:0;-webkit-tap-highlight-color:transparent}
 .c.wt{border-top-width:3px}.c.wl{border-left-width:3px}
 .c.it{border-top:1px solid rgba(40,60,30,.18)}.c.il{border-left:1px solid rgba(40,60,30,.18)}
 .c:focus-visible{outline:3px solid var(--hi);outline-offset:-3px;z-index:2}
@@ -157,7 +157,7 @@ function play(){
   pips();
   $("main").innerHTML=`<div class="card"><div class="lvl"><span><span class="tag">Field ${st.round+1} of 3</span> ${R.name} · ${n}×${n}</span><span class="timer" id="tm">0:00</span></div>
   <div class="count" id="count"></div></div>
-  <div class="farm" id="farm" style="grid-template-columns:repeat(${n},1fr)"></div>
+  <div class="farm" id="farm" style="grid-template-columns:repeat(${n},1fr);grid-template-rows:repeat(${n},1fr)"></div>
   <p class="rules">Tap once to mark a spot · twice for a 🐑 · again to clear</p>
   <div class="bar"><div class="score">${total()} <span>/ ${MAX}</span></div><div class="acts"><button class="btn ghost" id="auto" aria-pressed="${st.auto!==false}">Auto-dots ${st.auto!==false?"on":"off"}</button><button class="btn ghost" id="clear">Clear</button><button class="btn alt" id="hint">💡 Hint</button></div></div>`;
   const farm=$("farm");
